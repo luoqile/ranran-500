@@ -1271,3 +1271,23 @@ body.ck-lock{overflow:hidden}
 .px-tip{top:88px;bottom:auto}
 .px-bug{width:clamp(78px,20vw,96px);bottom:112px}
 .px-bubble{left:76%;bottom:82%}
+
+/* 7 键导航适配 + 游戏厅独立页顶部间距 */
+.tabbar{gap:3px;padding:5px}
+.tabbar a{font-size:13px;padding:6px 9px}
+@media (max-width:380px){
+  .tabbar a{font-size:12px;padding:5px 7px}
+}
+body[data-page="games"] .game{padding-top:24px;scroll-margin-top:76px}
+
+/* ==========================================================
+   粒子舞台 v2：烟花绽放 / 快速闪光过场 / 照片手势
+   ========================================================== */
+.px-flash{position:absolute;inset:0;z-index:8;pointer-events:none;opacity:0;
+  background:radial-gradient(circle at 50% 46%, rgba(255,250,228,.98) 0%, rgba(255,225,130,.8) 20%, rgba(255,170,110,.36) 42%, rgba(255,150,100,0) 66%)}
+.px-stage.is-flash .px-flash{animation:px-flash .56s cubic-bezier(.18,.72,.25,1) forwards}
+@keyframes px-flash{0%{opacity:0;transform:scale(.22)}30%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.75)}}
+.px-stage.is-flash .px-canvas{transform:scale(1.05)}
+.px-stage.is-fire .px-vignette{background:radial-gradient(ellipse at 50% 44%, rgba(0,0,0,0) 58%, rgba(10,5,2,.5) 100%)}
+.px-photo{transition:opacity .35s ease, box-shadow .2s ease}
+.px-stage.show-float .px-photo,.px-stage.show-burst .px-photo,.px-stage.show-gallery .px-photo{pointer-events:auto}

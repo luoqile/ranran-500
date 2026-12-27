@@ -241,8 +241,8 @@
         slot.innerHTML =
           '<div class="reward-box reward-short">' +
             '<b>蛋糕积分还不够：' + p + ' / ' + THRESHOLD + '</b>' +
-            '<span>还差 ' + (THRESHOLD - p) + ' 分。去「路」里玩「照片猜猜看」，答对一题 +2 分。</span>' +
-            '<a class="btn ghost small" href="road.html#game">去集分 →</a>' +
+            '<span>还差 ' + (THRESHOLD - p) + ' 分。去「游戏厅」玩小游戏就能集分。</span>' +
+            '<a class="btn ghost small" href="games.html#game">去集分 →</a>' +
           '</div>';
       }
     });

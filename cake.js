@@ -1,41 +1,42 @@
 /* ==========================================================
-   500 天庆祝舞台 · 粒子版（参考 zwxll/galaxy-birthday-cake 的思路，按我们的小熊虫风格重做）
-   - Three.js（本地 vendor/three.min.js，r149）+ 自定义 ShaderMaterial + 加法混合粒子
-   - 暖色奶油夜空：星尘、柔光星云、金色粒子光环
-   - 3 层「粒子女神蛋糕」：糖霜滴边、彩糖珠、5 根蜡烛 + 动态火焰粒子
-   - 交互：按住/点一下蛋糕吹气（火焰被吹歪→逐根熄灭→余烬+烟团），或用麦克风吹气；
-           拖拽旋转蛋糕；摸小熊虫说话（宠物台词）；点照片放大
-   - 吹灭后：蛋糕粒子旋转着散开 → 重组成金色粒子字「500天快乐」→ 12 张照片绕成环形画廊
+   500 天庆祝舞台 · 粒子版 v2（暖色小熊虫风）
+   流程：粒子汇聚成 3 层蛋糕（拍立得小照片浮在两侧）
+        → 按住/点/麦克风吹气 → 蜡烛错峰熄灭、冒烟
+        → 【烟花过场】蛋糕粒子向上炸成 6 团烟花、旁边的小照片像烟花一样向上飞散
+        → 快速闪光过场（金白闪光 + 镜头轻推）
+        → 烟花粒子旋转汇聚成金色粒子字「500 / 天快乐」
+        → 12 张照片绕成环形画廊
+   手势：蛋糕态 单指拖拽旋转 / 双指捏合缩放（桌面滚轮缩放）；按住不动 0.2s 开始吹气，轻点=吹一口；
+         文字与画廊态 单指拖拽转动画廊 / 双指捏合放大画廊，捏到足够大 -> 进入手指附近那张照片（点照片也可）
    ========================================================== */
 (function () {
   "use strict";
   var stage = null, canvas = null, renderer = null, scene = null, camera = null;
-  var root3 = null;                      // 旋转组（蛋糕 / 粒子字）
-  var cakeGeo = null, cakeMat = null, cakePts = null, cakeCount = 0;
+  var root3 = null, cakeGeo = null, cakeMat = null, cakePts = null;
   var flames = [], flameOut = [0, 0, 0, 0, 0];
-  var dustPts = null, ringPts = null, nebulaSprites = [];
+  var dustPts = null, ringPts = null;
   var glOk = false, glTried = false;
-  var raf = 0, lastT = 0, timeT = 0, startT = 0;
-  var phase = "idle";                    // ignite | ready | out | morph | final
+  var raf = 0, lastT = 0, timeT = 0, openT = 0, orbitT = 0;
+  var phase = "idle";                    // ignite | ready | out | fire | morph | final
   var blown = false, pressing = false, pressTimer = 0;
-  var uMorph = 0, uShift = 0, blowLerp = 0, blowTarget = 0;
-  var dragYaw = 0, dragging = false, dragStartX = 0, dragLastX = 0;
+  var uMorph = 0, uFire = 0, uShift = 0, blowLerp = 0, blowTarget = 0;
+  var camZ = 6.4, camZoom = 1, dragYaw = 0;
+  var galleryZoom = 1, orbitOffset = 0;
   var timers = [];
   var isMobile = window.innerWidth < 520;
   var REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-  // DOM refs
-  var elSub, elBug, elBubble, elTip, elFinal, elPhotos, elSmoke, elWind, elMic, elLightbox, elLightboxImg, elLightboxCap, elClose, elAgain, elDone, elFallback, elCanvasWrap;
-  var photoEls = [], photos = [], lightboxOn = false;
+  var elSub, elBug, elBubble, elTip, elFinal, elPhotos, elSmoke, elMic, elLightbox, elLightboxImg, elLightboxCap, elClose, elAgain, elDone, elFallback, elFlash;
+  var photoEls = [], photoPos = [], photos = [], photoMode = "off", lightboxOn = false, lightboxIdx = -1;
+  var floatT0 = 0, orbitShown = false;
 
-  // 调色板（与前面页面一致：奶油 / 小熊黄 / 腮红 / 番茄橙红 / 嫩叶绿 / 可可棕）
   var PAL = {
     cream: [1.0, 0.93, 0.76], paper: [1.0, 0.99, 0.95], butter: [1.0, 0.79, 0.22],
     butterHi: [1.0, 0.87, 0.45], peach: [1.0, 0.7, 0.42], blush: [1.0, 0.56, 0.46],
     crown: [0.95, 0.38, 0.28], leaf: [0.42, 0.78, 0.46], cocoa: [0.29, 0.18, 0.106]
   };
+  var FIRE_COLORS = [PAL.paper, PAL.butter, PAL.butterHi, PAL.blush, PAL.peach, PAL.crown, PAL.leaf, PAL.paper, PAL.butter];
 
-  /* 小熊虫（你们俩一起养的小宠物）台词 */
   var PET_LINES = [
     "呜哇——是我呀！你们俩一起养的小熊虫，今天也吃得饱饱的～",
     "爸爸刚才又偷偷看妈妈了，被我抓到了！",
@@ -59,7 +60,7 @@
   function lerp3(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   function vibrate(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
 
-  /* ---------------- 建舞台 DOM ---------------- */
+  /* ---------------- DOM ---------------- */
   function build() {
     stage = document.createElement("div");
     stage.className = "px-stage";
@@ -69,8 +70,9 @@
     stage.setAttribute("aria-modal", "true");
     stage.setAttribute("aria-label", "500 天粒子蛋糕");
     stage.innerHTML =
-      '<canvas class="px-canvas" id="pxCanvas" tabindex="0" role="img" aria-label="粒子蛋糕，按住或点击来吹蜡烛"></canvas>' +
+      '<canvas class="px-canvas" id="pxCanvas" tabindex="0" role="img" aria-label="粒子蛋糕：拖动旋转、双指缩放、按住或点击吹蜡烛"></canvas>' +
       '<div class="px-vignette" aria-hidden="true"></div>' +
+      '<div class="px-flash" id="pxFlash" aria-hidden="true"></div>' +
       '<div class="px-head">' +
         '<p class="px-kicker">信收好了 · 给你们的 500 天</p>' +
         '<p class="px-sub" id="pxSub">小熊虫把蛋糕端来啦</p>' +
@@ -84,14 +86,14 @@
         '<div class="px-bubble" id="pxBubble" aria-live="polite"></div>' +
       '</div>' +
       '<button class="px-mic" id="pxMic" type="button" hidden>用麦克风吹气</button>' +
-      '<div class="px-tip" id="pxTip">按住蛋糕吹气 · 也可以直接点一下</div>' +
+      '<div class="px-tip" id="pxTip">按住蛋糕吹气 · 也可以直接点一下 · 拖动旋转 / 双指缩放</div>' +
       '<div class="px-final" id="pxFinal">' +
         '<p class="px-final-t">呼——蜡烛吹灭啦 · <b>500 天快乐</b></p>' +
         '<div class="px-final-actions">' +
           '<button class="btn small" id="pxAgain" type="button">再吹一次</button>' +
           '<button class="btn ghost small" id="pxDone" type="button">收下蛋糕</button>' +
         '</div>' +
-        '<p class="px-gallery-tip">点照片，可以放大看那一站</p>' +
+        '<p class="px-gallery-tip">拖动转圈 · 双指放大「进入」照片，也可以直接点一张</p>' +
       '</div>' +
       '<div class="px-lightbox" id="pxLightbox" hidden>' +
         '<div class="px-lightbox-box">' +
@@ -104,16 +106,14 @@
 
     canvas = $("#pxCanvas");
     elSub = $("#pxSub"); elBug = $("#pxBug"); elBubble = $("#pxBubble"); elTip = $("#pxTip"); elFinal = $("#pxFinal");
-    elPhotos = $("#pxPhotos"); elSmoke = $("#pxSmoke"); elWind = null; elMic = $("#pxMic");
+    elPhotos = $("#pxPhotos"); elSmoke = $("#pxSmoke"); elMic = $("#pxMic"); elFlash = $("#pxFlash");
     elLightbox = $("#pxLightbox"); elLightboxImg = $("#pxLightboxImg"); elLightboxCap = $("#pxLightboxCap");
     elClose = $("#pxClose"); elAgain = $("#pxAgain"); elDone = $("#pxDone"); elFallback = $("#pxFallback");
-    elCanvasWrap = canvas;
 
-    // 照片数据 + 环形画廊 DOM
     var D = window.DATA || {};
     (D.stations || []).forEach(function (st) {
-      (st.photos || []).forEach(function (src, i) {
-        photos.push({ src: src, name: st.name + (st.sub ? " · " + st.sub : ""), caption: st.caption || "", date: st.date || "", idx: i });
+      (st.photos || []).forEach(function (src) {
+        photos.push({ src: src, name: st.name + (st.sub ? " · " + st.sub : ""), caption: st.caption || "", date: st.date || "" });
       });
     });
     if (!photos.length) photos.push({ src: "mascot/bug-wave.webp", name: "我们", caption: "", date: "" });
@@ -122,7 +122,6 @@
         '<img src="' + p.src + '" alt="" loading="lazy"></button>';
     }).join("");
 
-    // 事件
     elBug.addEventListener("click", poke);
     elBug.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); poke(); } });
     elClose.addEventListener("click", close);
@@ -131,19 +130,26 @@
     elMic.addEventListener("click", toggleMic);
     $("#pxLightboxClose").addEventListener("click", closeLightbox);
     elLightbox.addEventListener("click", function (e) { if (e.target === elLightbox) closeLightbox(); });
+    elPhotos.addEventListener("click", function (e) {
+      var b = e.target.closest(".px-photo");
+      if (!b) return;
+      if (dragMoved > 8) { dragMoved = 0; return; }   // 刚拖过画廊，不算点照片
+      openLightbox(parseInt(b.getAttribute("data-i"), 10));
+    });
 
+    // 手势（指针）事件
     canvas.addEventListener("pointerdown", onDown);
-    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointermove", onMove, { passive: false });
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
+    stage.addEventListener("wheel", onWheel, { passive: false });
     canvas.addEventListener("keydown", function (e) {
       if ((e.key === "Enter" || e.key === " ") && phase === "ready" && !blown) { e.preventDefault(); quickBlow(); }
     });
-    elPhotos.addEventListener("click", function (e) {
-      var b = e.target.closest(".px-photo"); if (b) openLightbox(parseInt(b.getAttribute("data-i"), 10));
-    });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && stage && !stage.hidden) { if (lightboxOn) closeLightbox(); else if (!stage.classList.contains("px-leaving")) close(); }
+      if (e.key !== "Escape" || !stage || stage.hidden) return;
+      if (lightboxOn) closeLightbox();
+      else if (!stage.classList.contains("px-leaving")) close();
     });
     window.addEventListener("resize", function () { if (glOk) resize(); });
   }
@@ -166,26 +172,21 @@
     vibrate(12);
   }
 
-  /* ---------------- Three.js：初始化 ---------------- */
+  /* ---------------- Three.js ---------------- */
   function initGL() {
     if (glTried) return glOk;
     glTried = true;
     if (!window.THREE || !canvas) return false;
-    try {
-      renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
-    } catch (e) { return false; }
+    try { renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: "high-performance" }); }
+    catch (e) { return false; }
     renderer.setClearColor(0x000000, 0);
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(40, 1, 0.1, 80);
-    camera.position.set(0, 0.55, 6.4);
+    camera = new THREE.PerspectiveCamera(40, 1, 0.1, 90);
+    camera.position.set(0, 0.55, camZ);
     camera.lookAt(0, 0.22, 0);
     root3 = new THREE.Group();
     scene.add(root3);
-
-    buildNebula();
-    buildDust();
-    buildCake();
-    buildFlames();
+    buildNebula(); buildDust(); buildCake(); buildFlames();
     glOk = true;
     resize();
     return true;
@@ -197,11 +198,9 @@
     var g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
     stops.forEach(function (s) { g.addColorStop(s[0], s[1]); });
     x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-    var tex = new THREE.CanvasTexture(c);
-    return tex;
+    return new THREE.CanvasTexture(c);
   }
 
-  /* 柔光星云（几团低透明度暖色光斑） */
   function buildNebula() {
     var sprites = [
       { c: "rgba(255,210,74,", x: -2.2, y: 0.6, z: -4.5, s: 10, o: 0.20 },
@@ -214,11 +213,10 @@
       var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: d.o, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
       var sp = new THREE.Sprite(mat);
       sp.position.set(d.x, d.y, d.z); sp.scale.set(d.s, d.s, 1);
-      scene.add(sp); nebulaSprites.push(sp);
+      scene.add(sp);
     });
   }
 
-  /* 背景星尘 + 金色光环地台 */
   function buildDust() {
     var N = isMobile ? 380 : 620;
     var pos = new Float32Array(N * 3), seed = new Float32Array(N), col = new Float32Array(N * 3);
@@ -260,13 +258,10 @@
     dustPts.frustumCulled = false;
     scene.add(dustPts);
 
-    // 金色粒子光环地台
     var R = isMobile ? 520 : 820;
     var rpos = new Float32Array(R * 3), rseed = new Float32Array(R), rcol = new Float32Array(R * 3);
     for (i = 0; i < R; i++) {
-      var ring = i % 3;                                 // 3 圈
-      var rad = [1.72, 2.05, 2.42][ring];
-      var ang = Math.random() * Math.PI * 2;
+      var ring = i % 3, rad = [1.72, 2.05, 2.42][ring], ang = Math.random() * Math.PI * 2;
       var jit = (Math.random() - 0.5) * 0.09;
       rpos[i * 3] = Math.cos(ang) * (rad + jit);
       rpos[i * 3 + 1] = -1.16 - ring * 0.012 + (Math.random() - 0.5) * 0.02;
@@ -286,13 +281,13 @@
     scene.add(ringPts);
   }
 
-  /* ---------------- 粒子蛋糕 ---------------- */
+  /* ---------------- 粒子蛋糕 + 烟花 + 文字目标 ---------------- */
   function buildCake() {
     var N = isMobile ? 11000 : 22000;
     var pos = new Float32Array(N * 3), from = new Float32Array(N * 3), to = new Float32Array(N * 3);
-    var col = new Float32Array(N * 3), colTo = new Float32Array(N * 3), seed = new Float32Array(N);
+    var fire = new Float32Array(N * 3), delay = new Float32Array(N);
+    var col = new Float32Array(N * 3), colTo = new Float32Array(N * 3), colFire = new Float32Array(N * 3), seed = new Float32Array(N);
 
-    // 各层蛋糕：底/中/顶
     var tiers = [
       { r: 1.5, y0: -1.1, y1: -0.44, cA: PAL.butter, cB: PAL.butterHi },
       { r: 1.06, y0: -0.44, y1: 0.22, cA: PAL.peach, cB: PAL.cream },
@@ -300,22 +295,20 @@
     ];
     var beadsCols = [PAL.crown, PAL.blush, PAL.leaf, PAL.paper, PAL.butterHi, PAL.peach];
     var i = 0;
-
     function put(x, y, z, c) {
       if (i >= N) return;
       from[i * 3] = x; from[i * 3 + 1] = y; from[i * 3 + 2] = z;
       col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
       i++;
     }
-
+    var k;
     // 侧面
     var sideCount = Math.floor(N * 0.30);
-    for (var k = 0; k < sideCount; k++) {
+    for (k = 0; k < sideCount; k++) {
       var t = tiers[k % 3];
       var th = Math.random() * Math.PI * 2, y = t.y0 + Math.random() * (t.y1 - t.y0);
       var rr = t.r * (0.97 + Math.sin((y - t.y0) * 3.2) * 0.025) + (Math.random() - 0.5) * 0.035;
-      var mixv = (y - t.y0) / (t.y1 - t.y0);
-      var c = lerp3(t.cA, t.cB, mixv * 0.85 + Math.random() * 0.15);
+      var c = lerp3(t.cA, t.cB, (y - t.y0) / (t.y1 - t.y0) * 0.85 + Math.random() * 0.15);
       if (Math.random() < 0.1) c = lerp3(c, PAL.paper, 0.7);
       put(Math.cos(th) * rr, y, Math.sin(th) * rr, c);
     }
@@ -324,67 +317,52 @@
     for (k = 0; k < topCount; k++) {
       var tt = tiers[k % 3];
       var ang = Math.random() * Math.PI * 2, rad = Math.sqrt(Math.random()) * tt.r * 0.95;
-      var tc = lerp3(tt.cB, PAL.paper, 0.35 + Math.random() * 0.55);
-      put(Math.cos(ang) * rad, tt.y1 + 0.005 + Math.random() * 0.01, Math.sin(ang) * rad, tc);
+      put(Math.cos(ang) * rad, tt.y1 + 0.005 + Math.random() * 0.01, Math.sin(ang) * rad, lerp3(tt.cB, PAL.paper, 0.35 + Math.random() * 0.55));
     }
-    // 糖霜滴边（每层上沿一圈波浪裙边）
+    // 糖霜滴边
     var dripCount = Math.floor(N * 0.18);
     for (k = 0; k < dripCount; k++) {
-      var dt = tiers[k % 3];
-      var th2 = Math.random() * Math.PI * 2;
+      var dt = tiers[k % 3], th2 = Math.random() * Math.PI * 2;
       var lobes = 9 + (k % 3) * 2;
       var drip = 0.09 + 0.12 * Math.abs(Math.sin(th2 * lobes + k * 0.37));
-      var yy = dt.y1 - Math.random() * drip;
-      var rd = dt.r + 0.045 + (Math.random() - 0.5) * 0.03;
-      var dc = lerp3(PAL.paper, PAL.cream, Math.random() * 0.6);
-      put(Math.cos(th2) * rd, yy, Math.sin(th2) * rd, dc);
+      put(Math.cos(th2) * (dt.r + 0.045 + (Math.random() - 0.5) * 0.03), dt.y1 - Math.random() * drip, Math.sin(th2) * (dt.r + 0.045), lerp3(PAL.paper, PAL.cream, Math.random() * 0.6));
     }
-    // 彩糖珠（每层下沿一圈小圆球）
+    // 彩糖珠
     var beadCount = Math.floor(N * 0.20);
     for (k = 0; k < beadCount; k++) {
-      var bt = tiers[k % 3];
-      var nBeads = [26, 20, 14][k % 3];
-      var bi = Math.floor(Math.random() * nBeads);
-      var ba = (bi / nBeads) * Math.PI * 2 + (Math.random() - 0.5) * 0.09;
-      var br = bt.r + 0.1;
-      var bc = beadsCols[(bi + k) % beadsCols.length];
-      var bx = Math.cos(ba) * br, bz = Math.sin(ba) * br, by = bt.y0 + 0.02 + (Math.random() - 0.5) * 0.08;
+      var bt = tiers[k % 3], nBeads = [26, 20, 14][k % 3];
+      var bi = Math.floor(Math.random() * nBeads), ba = (bi / nBeads) * Math.PI * 2 + (Math.random() - 0.5) * 0.09;
+      var br = bt.r + 0.1, bc = beadsCols[(bi + k) % beadsCols.length];
       var sp = 0.085;
-      put(bx + (Math.random() - 0.5) * sp, by + (Math.random() - 0.5) * sp, bz + (Math.random() - 0.5) * sp, bc);
+      put(Math.cos(ba) * br + (Math.random() - 0.5) * sp, bt.y0 + 0.02 + (Math.random() - 0.5) * sp, Math.sin(ba) * br + (Math.random() - 0.5) * sp, bc);
     }
-    // 5 根蜡烛（位置与火焰系统一致）
+    // 5 根蜡烛
     var candleXs = [-0.46, -0.23, 0, 0.23, 0.46];
     var candCount = Math.floor(N * 0.08);
     for (k = 0; k < candCount; k++) {
       var ci = k % 5, cx = candleXs[ci];
-      var cy = 0.86 + Math.random() * 0.32, cr = 0.05;
-      var ca = Math.random() * Math.PI * 2;
+      var cy = 0.86 + Math.random() * 0.32, cr = 0.05, ca = Math.random() * Math.PI * 2;
       var cc2 = ((Math.floor((cy - 0.86) / 0.07) + ci) % 2 === 0) ? PAL.butter : PAL.paper;
       if (Math.random() < 0.18) cc2 = PAL.crown;
       put(cx + Math.cos(ca) * cr, cy, Math.sin(ca) * cr, cc2);
     }
-    // 蛋糕底托 / 地面软光
+    // 底托
     var baseCount = Math.floor(N * 0.05);
     for (k = 0; k < baseCount; k++) {
       var ea = Math.random() * Math.PI * 2, er = 1.56 + Math.random() * 0.34;
-      var ec = Math.random() < 0.5 ? PAL.paper : PAL.butterHi;
-      put(Math.cos(ea) * er, -1.11 + (Math.random() - 0.5) * 0.02, Math.sin(ea) * er, ec);
+      put(Math.cos(ea) * er, -1.11 + (Math.random() - 0.5) * 0.02, Math.sin(ea) * er, Math.random() < 0.5 ? PAL.paper : PAL.butterHi);
     }
-    // 少量围绕蛋糕飘的奶油尘（只占 7%，避免糊满画面）
     var dustEnd = Math.min(N, i + Math.floor(N * 0.07));
     while (i < dustEnd) {
       var da = Math.random() * Math.PI * 2, dr = 1.75 + Math.random() * 1.3, dh = (Math.random() - 0.5) * 2.6;
-      var dcol = lerp3(PAL.butterHi, PAL.blush, Math.random() * 0.6);
-      put(Math.cos(da) * dr, dh * 0.55 + 0.15, Math.sin(da) * dr, dcol);
+      put(Math.cos(da) * dr, dh * 0.55 + 0.15, Math.sin(da) * dr, lerp3(PAL.butterHi, PAL.blush, Math.random() * 0.6));
     }
-    // 仍未填满的，用蛋糕侧面补（保持蛋糕密实）
-    while (i < N) {
-      var ft = tiers[i % 3];
-      var fth = Math.random() * Math.PI * 2, fy = ft.y0 + Math.random() * (ft.y1 - ft.y0);
+    while (i < N) {   // 剩余用侧面补满
+      var ft = tiers[i % 3], fth = Math.random() * Math.PI * 2, fy = ft.y0 + Math.random() * (ft.y1 - ft.y0);
       var fr = ft.r * (0.97 + Math.sin((fy - ft.y0) * 3.2) * 0.025) + (Math.random() - 0.5) * 0.035;
-      var fc = lerp3(ft.cA, ft.cB, (fy - ft.y0) / (ft.y1 - ft.y0));
-      put(Math.cos(fth) * fr, fy, Math.sin(fth) * fr, fc);
+      put(Math.cos(fth) * fr, fy, Math.sin(fth) * fr, lerp3(ft.cA, ft.cB, (fy - ft.y0) / (ft.y1 - ft.y0)));
     }
+
     // 初始散点云
     for (k = 0; k < N; k++) {
       var a = Math.random() * Math.PI * 2, ph = Math.acos(Math.random() * 2 - 1), rr2 = 2.2 + Math.random() * 2.8;
@@ -394,16 +372,54 @@
       seed[k] = Math.random();
     }
 
-    // 粒子字「500 / 天快乐」（两行）目标点
+    // 烟花目标：竖屏 4 团 / 横屏 6 团，每团一个主色系，按 aDelay 错峰绽放
+    var aspect = (stage && stage.clientWidth && stage.clientHeight) ? stage.clientWidth / stage.clientHeight : (window.innerWidth / window.innerHeight);
+    var hw = 2.33 * aspect;                         // 文字视角下可见半宽（相机 z=6.4）
+    var portraitF = aspect < 0.85;
+    var shellCount = portraitF ? 4 : 6;
+    var shells = [], shellCols = [];
+    var pals = [
+      [PAL.butter, PAL.butterHi, PAL.paper],
+      [PAL.blush, PAL.peach, PAL.paper],
+      [PAL.paper, PAL.butterHi, PAL.cream],
+      [PAL.crown, PAL.blush, PAL.butterHi],
+      [PAL.leaf, PAL.butterHi, PAL.paper],
+      [PAL.butter, PAL.peach, PAL.paper]
+    ];
+    var halfSpan = Math.min(hw * 0.62, 2.0);
+    for (var s = 0; s < shellCount; s++) {
+      var tx = (-halfSpan + (s / (shellCount - 1)) * halfSpan * 2) * (s % 2 ? 1 : 0.88);
+      var ty = 1.2 + ((s * 41) % 10) / 10 * 0.78 + (s % 2 ? 0.3 : 0);
+      shells.push([tx, ty, ((s % 3) - 1) * 0.3]);
+      shellCols.push(pals[s % pals.length]);
+    }
+    for (k = 0; k < N; k++) {
+      var si = k % shellCount, sh = shells[si];
+      var u1 = Math.random() * 2 - 1, u2 = Math.random() * Math.PI * 2, u3 = Math.sqrt(Math.max(0, 1 - u1 * u1));
+      var rad2 = (portraitF ? 0.2 : 0.28) + Math.pow(Math.random(), 0.7) * (portraitF ? 0.4 : 0.56);
+      var fx = sh[0] + u3 * Math.cos(u2) * rad2;
+      var fy = sh[1] + u1 * rad2 * 0.9;
+      var fz = sh[2] + u3 * Math.sin(u2) * rad2 * 0.6;
+      fire[k * 3] = clamp(fx, -hw * 0.96, hw * 0.96);
+      fire[k * 3 + 1] = clamp(fy, -1.7, 2.45);
+      fire[k * 3 + 2] = fz;
+      delay[k] = si / shellCount + Math.random() * 0.08;
+      var pal = shellCols[si];
+      var fc = pal[Math.floor(Math.random() * pal.length)];
+      colFire[k * 3] = fc[0]; colFire[k * 3 + 1] = fc[1]; colFire[k * 3 + 2] = fc[2];
+    }
+
+    // 文字目标
     var tPts = sampleText();
     var TW = tPts.w, TH = tPts.h;
     for (k = 0; k < N; k++) {
       var p = tPts.pts[k % tPts.pts.length];
       var jx = (k >= tPts.pts.length) ? (Math.random() - 0.5) * 0.035 : 0;
       var jy = (k >= tPts.pts.length) ? (Math.random() - 0.5) * 0.035 : 0;
-      var tx = (p[0] - 0.5) * TW + jx, ty = (0.5 - p[1]) * TH + jy + tPts.yOff;
-      to[k * 3] = tx; to[k * 3 + 1] = ty; to[k * 3 + 2] = (Math.random() - 0.5) * 0.18;
-      var tyn = clamp((p[1] - 0.12) / 0.76, 0, 1);        // 0 顶 → 1 底
+      to[k * 3] = (p[0] - 0.5) * TW + jx;
+      to[k * 3 + 1] = (0.5 - p[1]) * TH + jy + tPts.yOff;
+      to[k * 3 + 2] = (Math.random() - 0.5) * 0.18;
+      var tyn = clamp((p[1] - 0.12) / 0.76, 0, 1);
       var tc2 = lerp3(PAL.paper, PAL.butter, clamp(tyn * 1.25, 0, 1));
       if (p[1] > 0.62) tc2 = lerp3(PAL.butter, PAL.blush, (p[1] - 0.62) / 0.38);
       if (Math.random() < 0.06) tc2 = PAL.paper;
@@ -414,36 +430,47 @@
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     geo.setAttribute("aFrom", new THREE.BufferAttribute(from, 3));
     geo.setAttribute("aTo", new THREE.BufferAttribute(to, 3));
+    geo.setAttribute("aFire", new THREE.BufferAttribute(fire, 3));
     geo.setAttribute("aColor", new THREE.BufferAttribute(col, 3));
     geo.setAttribute("aColorTo", new THREE.BufferAttribute(colTo, 3));
+    geo.setAttribute("aColorFire", new THREE.BufferAttribute(colFire, 3));
     geo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
+    geo.setAttribute("aDelay", new THREE.BufferAttribute(delay, 1));
 
     var mat = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 }, uMorph: { value: 0 }, uShift: { value: 0 },
-        uSize: { value: isMobile ? 3.05 : 3.6 }, uPR: { value: 1 }
-      },
+      uniforms: { uTime: { value: 0 }, uMorph: { value: 0 }, uFire: { value: 0 }, uShift: { value: 0 }, uSize: { value: isMobile ? 3.05 : 3.6 }, uPR: { value: 1 } },
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
       vertexShader: [
-        "uniform float uTime, uMorph, uShift, uSize, uPR;",
-        "attribute vec3 aFrom, aTo, aColor, aColorTo; attribute float aSeed;",
+        "uniform float uTime, uMorph, uFire, uShift, uSize, uPR;",
+        "attribute vec3 aFrom, aTo, aFire, aColor, aColorTo, aColorFire; attribute float aSeed, aDelay;",
         "varying vec3 vC; varying float vA;",
         "void main(){",
         "  float m1 = smoothstep(0.0, 1.0, uMorph);",
         "  float m2 = smoothstep(0.0, 1.0, uShift);",
         "  vec3 swirl = vec3(sin(aSeed*31.0 + m1*6.0), cos(aSeed*23.0 + m1*5.0), sin(aSeed*17.0 + m1*4.0)) * 0.9 * sin(m1*3.14159);",
         "  vec3 p = mix(position, aFrom, m1) + swirl;",
+        "  float fp = clamp((uFire - aDelay * 0.55) / 0.45, 0.0, 1.0);",
+        "  float fe = 1.0 - pow(1.0 - fp, 3.0);",
+        "  vec3 droop = vec3(0.0, -0.26 * (0.4 + aSeed), 0.0);",
+        "  vec3 pf = mix(aFrom, aFire, fe) + droop * fp * fp;",
+        "  pf.x += sin(fp * 3.14159) * sin(aSeed * 37.0) * 0.08;",
+        "  float fMix = smoothstep(0.0, 0.02, uFire);",
+        "  p = mix(p, pf, fMix);",
         "  vec3 swirl2 = vec3(sin(aSeed*37.0 + m2*7.0), cos(aSeed*29.0 + m2*6.0), sin(aSeed*19.0 + m2*5.0)) * 0.85 * sin(m2*3.14159);",
-        "  vec3 pt = mix(aFrom, aTo, m2) + swirl2;",
+        "  vec3 pt = mix(aFire + droop, aTo, m2) + swirl2;",
         "  pt.y += sin(uTime*1.3 + aTo.x*4.0 + aSeed*8.0) * 0.022 * m2;",
-        "  pt.x += sin(uTime*0.9 + aSeed*20.0) * 0.014 * m1 * (1.0 - m2);",
-        "  p = mix(p, pt, step(0.001, uShift));",
+        "  float sMix = smoothstep(0.0, 0.015, uShift);",
+        "  p = mix(p, pt, sMix);",
         "  vec4 mv = modelViewMatrix * vec4(p, 1.0);",
         "  gl_Position = projectionMatrix * mv;",
-        "  float tw = 0.74 + 0.26 * sin(uTime * (1.6 + aSeed * 2.6) + aSeed * 50.0);",
-        "  gl_PointSize = uSize * (0.55 + aSeed * 0.95) * (5.2 / max(1.0, -mv.z)) * uPR * (1.0 + m2 * 0.35);",
-        "  vC = mix(aColor, aColorTo, m2);",
-        "  vA = smoothstep(0.0, 0.22, m1) * tw;",
+        "  float inFire = fMix * (1.0 - m2);",
+        "  float tw = mix(0.74, 0.82, inFire) + 0.26 * sin(uTime * (1.6 + aSeed * 2.6) * (1.0 + inFire * 1.8) + aSeed * 50.0);",
+        "  float burst = fp * (1.0 - fp) * 1.25 * inFire;",
+        "  gl_PointSize = uSize * (0.55 + aSeed * 0.95) * (5.2 / max(1.0, -mv.z)) * uPR * (1.0 + m2 * 0.35) * (1.0 + burst);",
+        "  vC = aColor;",
+        "  vC = mix(vC, aColorFire, inFire);",
+        "  vC = mix(vC, aColorTo, m2);",
+        "  vA = smoothstep(0.0, 0.22, m1) * tw * (1.0 + inFire * 0.28);",
         "}"
       ].join("\n"),
       fragmentShader: [
@@ -453,42 +480,39 @@
         "  gl_FragColor = vec4(vC * (0.95 + a * 0.5), a * vA); }"
       ].join("\n")
     });
-    cakeGeo = geo; cakeMat = mat; cakeCount = N;
+    cakeGeo = geo; cakeMat = mat;
     cakePts = new THREE.Points(geo, mat);
     cakePts.frustumCulled = false;
     root3.add(cakePts);
   }
 
-  /* 把文字画到 canvas 上再采样成点（返回 0..1 归一化坐标，等比例） */
   function sampleText() {
-    var W, H, font, linesTxt = ["500", "天快乐"];
-    var c = document.createElement("canvas"), x;
-    if (isMobile && window.innerHeight > window.innerWidth) {
-      W = 480; H = 560; font = '900 178px "Arial Black","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif';
-      c.width = W; c.height = H; x = c.getContext("2d", { willReadFrequently: true });
-      x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = font;
+    var portrait = isMobile && window.innerHeight > window.innerWidth;
+    var W, H, c = document.createElement("canvas"), x;
+    if (portrait) {
+      W = 480; H = 560; c.width = W; c.height = H; x = c.getContext("2d", { willReadFrequently: true });
+      x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.font = '900 178px "Arial Black","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif';
       x.fillText("500", W / 2, 178);
       x.fillText("天快乐", W / 2, 408);
     } else {
-      W = 1000; H = 260; font = '900 168px "Arial Black","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif';
-      c.width = W; c.height = H; x = c.getContext("2d", { willReadFrequently: true });
-      x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = font;
+      W = 1000; H = 260; c.width = W; c.height = H; x = c.getContext("2d", { willReadFrequently: true });
+      x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.font = '900 168px "Arial Black","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif';
       x.fillText("500天快乐", W / 2, H / 2 + 6);
     }
-    var d = x.getImageData(0, 0, W, H).data, pts = [], step = isMobile && window.innerHeight > window.innerWidth ? 5 : 4;
+    var d = x.getImageData(0, 0, W, H).data, pts = [], step = portrait ? 5 : 4;
     for (var yy = 0; yy < H; yy += step) for (var xx = 0; xx < W; xx += step) {
-      if (d[(yy * W + xx) * 4 + 3] > 120) pts.push([xx / W, yy / H]);
+      if (d[(yy * W + xx) * 4 + 3] > 120) pts.push([xx, yy]);
     }
-    // 计算实际墨迹范围，归一化到 0..1
-    var minx = 1, maxx = 0, miny = 1, maxy = 0;
+    var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
     pts.forEach(function (p) { if (p[0] < minx) minx = p[0]; if (p[0] > maxx) maxx = p[0]; if (p[1] < miny) miny = p[1]; if (p[1] > maxy) maxy = p[1]; });
-    var bw = Math.max(0.001, maxx - minx), bh = Math.max(0.001, maxy - miny);
+    var bw = Math.max(1, maxx - minx), bh = Math.max(1, maxy - miny);
     var norm = pts.map(function (p) { return [(p[0] - minx) / bw, (p[1] - miny) / bh]; });
-    var portrait = (isMobile && window.innerHeight > window.innerWidth);
+    shuffle(norm);
     return { pts: norm, w: portrait ? 1.62 : 4.35, h: portrait ? 1.89 : 1.02, yOff: portrait ? 0.64 : 0.46 };
   }
 
-  /* ---------------- 火焰粒子（每根蜡烛一个 Points） ---------------- */
   function buildFlames() {
     var candleXs = [-0.46, -0.23, 0, 0.23, 0.46];
     var N = isMobile ? 46 : 68;
@@ -496,9 +520,7 @@
       var pos = new Float32Array(N * 3), seed = new Float32Array(N);
       for (var i = 0; i < N; i++) {
         var a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * 0.055;
-        pos[i * 3] = Math.cos(a) * rr;          // 半径偏移
-        pos[i * 3 + 1] = Math.pow(Math.random(), 0.8);   // 0 底 .. 1 尖
-        pos[i * 3 + 2] = Math.sin(a) * rr;
+        pos[i * 3] = Math.cos(a) * rr; pos[i * 3 + 1] = Math.pow(Math.random(), 0.8); pos[i * 3 + 2] = Math.sin(a) * rr;
         seed[i] = Math.random();
       }
       var geo = new THREE.BufferGeometry();
@@ -533,21 +555,25 @@
       });
       var pts = new THREE.Points(geo, mat);
       pts.position.set(candleXs[ci], 1.19, 0);
-      pts.frustumCulled = false;
-      pts.visible = false;
+      pts.frustumCulled = false; pts.visible = false;
       root3.add(pts);
-      // 火苗外圈柔光
       var gt = radialTexture([[0, "rgba(255,225,150,0.95)"], [0.35, "rgba(255,180,90,0.5)"], [1, "rgba(255,140,60,0)"]]);
       var gm = new THREE.SpriteMaterial({ map: gt, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
       var glow = new THREE.Sprite(gm);
-      glow.position.set(candleXs[ci], 1.39, 0);
-      glow.scale.set(0.6, 0.82, 1);
-      glow.visible = false;
+      glow.position.set(candleXs[ci], 1.39, 0); glow.scale.set(0.6, 0.82, 1); glow.visible = false;
       root3.add(glow);
-      flames.push({ pts: pts, mat: mat, x: candleXs[ci], glow: glow });
+      flames.push({ pts: pts, mat: mat, glow: glow, x: candleXs[ci] });
     }
   }
 
+  /* ---------------- 尺寸：竖屏时把蛋糕整体拉远（文字阶段回到 6.4），保证完整入镜 ---------------- */
+  function cakeViewZ() {
+    var w = stage.clientWidth || window.innerWidth, h = stage.clientHeight || window.innerHeight;
+    var aspect = w / Math.max(1, h);
+    var halfW = 2.33 * aspect;                      // z=6.4 时的可见半宽
+    var fit = clamp(halfW * 0.84 / 1.72, 0.5, 1);  // 蛋糕最大半径约 1.72
+    return 6.4 / fit;
+  }
   function resize() {
     if (!glOk) return;
     var w = stage.clientWidth, h = stage.clientHeight;
@@ -555,11 +581,10 @@
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
-    var pr = dpr;
-    cakeMat.uniforms.uPR.value = pr;
-    flames.forEach(function (f) { f.mat.uniforms.uPR.value = pr; });
-    dustPts.material.uniforms.uPR.value = pr;
-    ringPts.material.uniforms.uPR.value = pr;
+    cakeMat.uniforms.uPR.value = dpr;
+    flames.forEach(function (f) { f.mat.uniforms.uPR.value = dpr; });
+    dustPts.material.uniforms.uPR.value = dpr;
+    ringPts.material.uniforms.uPR.value = dpr;
   }
 
   /* ---------------- 吹蜡烛 ---------------- */
@@ -570,13 +595,22 @@
     stage.classList.add("is-blowing");
     blowTarget = 1;
     hideBubble();
+    if (elMic) elMic.hidden = true;
     if (pressTimer) clearTimeout(pressTimer);
     pressTimer = setTimeout(function () { pressing = false; extinguish(); }, 1100);
   }
   function quickBlow() {
     if (blown || phase !== "ready") return;
     pressing = true; stage.classList.remove("is-ready"); stage.classList.add("is-blowing"); blowTarget = 1; hideBubble();
+    if (elMic) elMic.hidden = true;
     setTimeout(function () { pressing = false; extinguish(); }, 170);
+  }
+  function cancelBlow() {
+    if (!pressing || blown) return;
+    pressing = false; blowTarget = 0;
+    if (pressTimer) { clearTimeout(pressTimer); pressTimer = 0; }
+    stage.classList.remove("is-blowing");
+    if (phase === "ready") stage.classList.add("is-ready");
   }
   function blowUp() {
     if (!pressing || blown) return;
@@ -589,8 +623,8 @@
     if (!elSmoke) return;
     var H = stage.clientHeight, W = stage.clientWidth;
     var unit = 0.2146 * H;
-    var cx = W / 2 + flames[ci].x * unit;
-    var cy = H / 2 - (1.24 - 0.2) * unit;
+    var cx = W / 2 + flames[ci].x * unit * (6.4 / camZ);
+    var cy = H / 2 - (1.24 - 0.2) * unit * (6.4 / camZ);
     for (var k = 0; k < 5; k++) {
       var w = document.createElement("i");
       w.className = "ck-puff" + (k >= 3 ? " big" : "");
@@ -607,13 +641,9 @@
     }
     var big = document.createElement("i");
     big.className = "ck-puff plume";
-    big.style.position = "absolute";
-    big.style.left = cx + "px"; big.style.top = (cy - 4) + "px";
+    big.style.position = "absolute"; big.style.left = cx + "px"; big.style.top = (cy - 4) + "px";
     big.style.setProperty("--dx", (Math.random() * 34 - 17).toFixed(0) + "px");
-    big.style.setProperty("--s", "1.5");
-    big.style.setProperty("--d", "120ms");
-    big.style.setProperty("--dur", "2500ms");
-    big.style.setProperty("--rot", "26deg");
+    big.style.setProperty("--s", "1.5"); big.style.setProperty("--d", "120ms"); big.style.setProperty("--dur", "2500ms"); big.style.setProperty("--rot", "26deg");
     elSmoke.appendChild(big);
   }
 
@@ -630,71 +660,173 @@
     say("呼——吹灭啦！");
     var order = shuffle([0, 1, 2, 3, 4]);
     order.forEach(function (ci, k) {
-      timers.push(setTimeout(function () {
-        flameOut[ci] = 1;
-        spawnSmoke(ci);
-      }, 60 + k * 86));
+      timers.push(setTimeout(function () { flameOut[ci] = 1; spawnSmoke(ci); }, 60 + k * 86));
     });
-    var doneAt = 60 + 4 * 86 + 200;
-    timers.push(setTimeout(function () { startMorph(); }, doneAt + 520));
+    var doneAt = 60 + 4 * 86 + 220;
+    timers.push(setTimeout(startFireworks, doneAt + 380));
   }
 
-  /* 蛋糕 → 粒子字 + 照片画廊 */
-  function startMorph() {
+  /* ---------------- 烟花过场 → 快速闪光 → 粒子字 ---------------- */
+  var fireT0 = 0;
+  function startFireworks() {
+    phase = "fire";
+    setSub("绽放吧 —— 500 天");
+    stage.classList.add("is-fire");
+    fireT0 = performance.now();
+    launchPhotoBurst();
+    (function step() {
+      if (phase !== "fire") return;
+      var p = clamp((performance.now() - fireT0) / 1750, 0, 1);
+      uFire = p;
+      if (p < 1) timers.push(setTimeout(step, 30));
+      else { timers.push(setTimeout(flashAndMorph, 180)); }
+    })();
+  }
+
+  function flashAndMorph() {
+    if (phase !== "fire") return;
     phase = "morph";
-    setSub("蜡烛吹灭啦 · 500 天快乐");
+    stage.classList.remove("is-fire");
+    stage.classList.add("is-flash");
+    setSub("500 天快乐");
+    vibrate([15, 40, 30]);
+    timers.push(setTimeout(function () {
+      photoMode = "off";
+      stage.classList.remove("show-float", "show-burst");
+      Array.prototype.forEach.call(elPhotos.children, function (el) { el.style.opacity = "0"; });
+    }, 190));
+    timers.push(setTimeout(function () { stage.classList.remove("is-flash"); }, 560));
+    // 粒子字：烟花余烬旋转汇聚成字
     var t0 = performance.now();
+    var dur = 2050;
     (function step() {
       if (phase !== "morph" && phase !== "final") return;
-      var p = clamp((performance.now() - t0) / 1900, 0, 1);
+      var p = clamp((performance.now() - t0) / dur, 0, 1);
       uShift = easeInOutCubic(p);
-      if (p < 1) { timers.push(setTimeout(step, 40)); }
-      else { enterFinal(); }
+      if (p < 1) timers.push(setTimeout(step, 30));
+      else enterFinal();
     })();
-    timers.push(setTimeout(function () { showGallery(); }, 620));
+    timers.push(setTimeout(showGallery, 980));
   }
 
   function showGallery() {
+    orbitShown = true; orbitT = Date.now(); photoMode = "orbit"; galleryZoom = 1;
     stage.classList.add("show-gallery");
-    Array.prototype.forEach.call(elPhotos.children, function (el, i) {
-      el.style.transitionDelay = (i * 55) + "ms";
-    });
   }
-
   function enterFinal() {
     phase = "final";
     stage.classList.add("is-final");
     uShift = 1;
-    say("500 天快乐！这些照片，都是我们走过的路～", 3600);
+    say("500 天快乐！这些照片，都是我们走过的路～", 3800);
     vibrate([15, 40, 25]);
   }
 
-  /* ---------------- 照片环形画廊 + 放大 ---------------- */
-  function layoutGallery(t) {
-    if (!stage || !stage.classList.contains("show-gallery")) return;
+  /* ---------------- 照片：浮在旁边 / 烟花式飞散 / 环形画廊 ---------------- */
+  function photoFloatBase(i, W, H) {
+    var side = (i % 2 === 0) ? -1 : 1;
+    var k = Math.floor(i / 2);
+    return {
+      x: W * 0.5 + side * (W * 0.305 + (k % 2) * W * 0.085),
+      y: H * (0.30 + k * 0.072),
+      side: side, k: k
+    };
+  }
+  function showFloatPhotos() {
+    photoMode = "float"; floatT0 = timeT;
+    stage.classList.add("show-float");
+  }
+  var burstParams = [];
+  function launchPhotoBurst() {
+    if (!photoEls.length) return;
+    var W = stage.clientWidth, H = stage.clientHeight, now = performance.now();
+    burstParams = photoEls.map(function (el, i) {
+      var b = photoFloatBase(i, W, H);
+      return {
+        x0: b.x, y0: b.y, side: b.side,
+        vx: b.side * (30 + Math.random() * 90) + (b.x - W * 0.5) * 0.28,
+        vy: -(330 + Math.random() * 240),
+        spin: b.side * (120 + Math.random() * 220),
+        rot0: b.side * 6,
+        start: now + i * 48
+      };
+    });
+    photoMode = "burst";
+    stage.classList.remove("show-float");
+    stage.classList.add("show-burst");
+  }
+
+  function layoutPhotos(t) {
+    if (photoMode === "off" || !photoEls.length) return;
     var W = stage.clientWidth, H = stage.clientHeight;
+    var n = photoEls.length, i, el, tr, op, z;
+    if (photoMode === "float") {
+      for (i = 0; i < n; i++) {
+        el = photoEls[i];
+        var b = photoFloatBase(i, W, H);
+        var age = t - floatT0 - i * 0.055;
+        op = clamp(age / 0.5, 0, 1);
+        var by = b.y + Math.sin(t * 0.9 + i * 1.3) * 8;
+        var sc = 0.74 + 0.06 * Math.sin(t * 1.1 + i * 0.9);
+        var rot = b.side * (5 + Math.sin(t * 0.8 + i) * 4);
+        el.style.transform = "translate(-50%,-50%) translate(" + b.x.toFixed(1) + "px," + by.toFixed(1) + "px) rotate(" + rot.toFixed(1) + "deg) scale(" + sc.toFixed(3) + ")";
+        el.style.opacity = op.toFixed(2);
+        el.style.zIndex = "12";
+      }
+      return;
+    }
+    if (photoMode === "burst") {
+      var now = performance.now();
+      for (i = 0; i < n; i++) {
+        el = photoEls[i];
+        var p = burstParams[i]; if (!p) continue;
+        var ag = (now - p.start) / 1000;
+        if (ag < 0) {
+          el.style.transform = "translate(-50%,-50%) translate(" + p.x0.toFixed(1) + "px," + p.y0.toFixed(1) + "px) scale(.78)";
+          el.style.opacity = "1";
+        } else {
+          var x = p.x0 + p.vx * ag;
+          var y = p.y0 + p.vy * ag + 0.5 * 560 * ag * ag;
+          var rot2 = p.rot0 + p.spin * ag;
+          var sc2 = 0.78 + 0.28 * Math.min(1, ag * 2.5) - 0.25 * Math.min(1, ag);
+          op = clamp(1 - (ag - 0.55) / 0.6, 0, 1);
+          el.style.transform = "translate(-50%,-50%) translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) rotate(" + rot2.toFixed(1) + "deg) scale(" + sc2.toFixed(3) + ")";
+          el.style.opacity = op.toFixed(2);
+        }
+        el.style.zIndex = "14";
+      }
+      return;
+    }
+    // orbit
     var cx = W * 0.5, cy = H * 0.692, rx = W * 0.42, ry = Math.min(H * 0.1, 90);
-    var n = photoEls.length;
-    for (var i = 0; i < n; i++) {
-      var el = photoEls[i];
-      var ang = (i / n) * Math.PI * 2 + t * 0.13;
-      var depth = (Math.sin(ang) + 1) / 2;             // 0 远 .. 1 近
-      var x = cx + Math.cos(ang) * rx;
-      var y = cy + Math.sin(ang) * ry + Math.sin(t * 1.2 + i) * 4;
-      var s = 0.74 + depth * 0.42;
-      el.style.transform = "translate(-50%,-50%) translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) scale(" + s.toFixed(3) + ")";
+    var G = galleryZoom;
+    for (i = 0; i < n; i++) {
+      el = photoEls[i];
+      var ageO = (Date.now() - orbitT) / 1000 - i * 0.05;
+      var eop = clamp(ageO / 0.55, 0, 1);
+      var eScale = 0.35 + 0.65 * easeOutCubic(eop);
+      var ang = (i / n) * Math.PI * 2 + t * 0.13 + orbitOffset;
+      var depth = (Math.sin(ang) + 1) / 2;
+      var px = cx + Math.cos(ang) * rx * G;
+      var py = cy + Math.sin(ang) * ry * G + Math.sin(t * 1.2 + i) * 4;
+      var sc3 = (0.74 + depth * 0.42) * (0.78 + 0.26 * G) * eScale;
+      photoPos[i] = { x: px, y: py };
+      el.style.transform = "translate(-50%,-50%) translate(" + px.toFixed(1) + "px," + py.toFixed(1) + "px) scale(" + sc3.toFixed(3) + ")";
+      el.style.opacity = (eop * (0.58 + depth * 0.42)).toFixed(2);
       el.style.zIndex = String(10 + Math.round(depth * 60));
-      el.style.opacity = String(0.55 + depth * 0.45);
     }
   }
+
   function openLightbox(i) {
     var p = photos[i]; if (!p) return;
-    lightboxOn = true;
+    lightboxOn = true; lightboxIdx = i;
     elLightboxImg.src = p.src;
     elLightboxCap.innerHTML = "<b>" + p.name + "</b><span>" + (p.date ? p.date.replace(/-/g, ".") + " · " : "") + (p.caption || "") + "</span>";
     elLightbox.hidden = false;
   }
-  function closeLightbox() { lightboxOn = false; elLightbox.hidden = true; }
+  function closeLightbox() {
+    lightboxOn = false; lightboxIdx = -1; elLightbox.hidden = true;
+    galleryZoom = 1;
+  }
 
   /* ---------------- 麦克风吹气 ---------------- */
   var micStream = null, micCtx = null, micOn = false, micTimer = 0, micHit = 0;
@@ -730,56 +862,146 @@
         var rms = Math.sqrt(sum / buf.length);
         if (rms > 0.13) {
           micHit++;
-          if (micHit >= 2) {                                     // 连续两帧都够响 → 算一口气
-            micHit = 0;
-            pressing = true; stage.classList.remove("is-ready"); stage.classList.add("is-blowing"); blowTarget = 1; hideBubble();
+          if (micHit >= 2) {
+            micHit = 0; pressing = true; stage.classList.remove("is-ready"); stage.classList.add("is-blowing"); blowTarget = 1; hideBubble();
             setTimeout(function () { pressing = false; extinguish(); }, 380);
           }
         } else if (rms < 0.06) { micHit = 0; }
       }, 55);
-    }).catch(function () {
-      elMic.textContent = "麦克风没开成，按住蛋糕吹吧"; elMic.disabled = true;
-    });
+    }).catch(function () { elMic.textContent = "麦克风没开成，按住蛋糕吹吧"; elMic.disabled = true; });
   }
 
-  /* ---------------- 指针：按住吹气 / 拖拽旋转 ---------------- */
+  /* ---------------- 手势：旋转 / 捏合缩放 / 按住吹气 / 双指放大进入照片 ---------------- */
+  var pointers = {};
+  var pointerCount = 0;
+  var single = null;          // {id, x, y, t, moved}
+  var pinch = null;           // {d0, zoom0, g0, midX, midY}
+  var dragMoved = 0;
+  var wheelLock = 0;
+
+  function pDist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function pMid(a, b) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+  function cakePhase() { return phase === "ignite" || phase === "ready" || phase === "out"; }
+
+  function cancelSingle() {
+    if (single && single.timer) { clearTimeout(single.timer); single.timer = 0; }
+  }
   function onDown(e) {
-    if (!stage || stage.hidden) return;
+    if (!stage || stage.hidden || lightboxOn) return;
     if (e.target && e.target.closest && e.target.closest("button")) return;
-    if (phase === "ready" && !blown) {
-      e.preventDefault();
-      beginBlow();
-    } else if (phase === "ignite" || phase === "final" || phase === "morph") {
-      dragging = true; dragStartX = e.clientX; dragLastX = e.clientX;
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    pointerCount = Object.keys(pointers).length;
+    if (pointerCount === 1) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      single = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, t: Date.now(), moved: false, timer: 0 };
+      dragMoved = 0;
+      if (phase === "ready" && !blown) {
+        single.timer = setTimeout(function () {
+          if (single && !single.moved && pointerCount === 1 && phase === "ready" && !blown) beginBlow();
+        }, 200);
+      }
+    } else if (pointerCount === 2) {
+      cancelSingle();
+      if (pressing) cancelBlow();
+      var ids = Object.keys(pointers), a = pointers[ids[0]], b = pointers[ids[1]];
+      var mid = pMid(a, b);
+      pinch = { d0: Math.max(20, pDist(a, b)), zoom0: camZoom, g0: galleryZoom, off0: orbitOffset, midX: mid.x, midY: mid.y };
     }
+    try { canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); } catch (err) {}
   }
   function onMove(e) {
-    if (!dragging) return;
-    var dx = e.clientX - dragLastX; dragLastX = e.clientX;
-    dragYaw = clamp(dragYaw + dx * 0.006, -1.15, 1.15);
+    if (lightboxOn || !pointers[e.pointerId]) return;
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    pointerCount = Object.keys(pointers).length;
+    if (pointerCount >= 2 && pinch) {
+      e.preventDefault && e.preventDefault();
+      var ids = Object.keys(pointers), a = pointers[ids[0]], b = pointers[ids[1]];
+      var d = Math.max(20, pDist(a, b));
+      var ratio = d / pinch.d0;
+      var mid = pMid(a, b);
+      pinch.midX = mid.x; pinch.midY = mid.y;
+      if (cakePhase()) {
+        camZoom = clamp(pinch.zoom0 / ratio, 0.55, 1.7);
+      } else if (phase === "final") {
+        galleryZoom = clamp(pinch.g0 * ratio, 1, 2.7);
+        // 捏大到阈值：进入离双指中点最近的那张照片
+        if (galleryZoom >= 2.05) {
+          var best = -1, bd = 1e9;
+          for (var i = 0; i < photoPos.length; i++) {
+            var pp = photoPos[i]; if (!pp) continue;
+            var dd = Math.hypot(pp.x - mid.x, pp.y - mid.y);
+            if (dd < bd) { bd = dd; best = i; }
+          }
+          if (best >= 0) { vibrate(18); openLightbox(best); }
+        }
+      }
+      return;
+    }
+    if (single && single.id === e.pointerId) {
+      var dx = e.clientX - single.lastX; single.lastX = e.clientX;
+      dragMoved += Math.abs(dx);
+      if (!single.moved && Math.hypot(e.clientX - single.x, e.clientY - single.y) > 8) {
+        single.moved = true; cancelSingle();
+        if (pressing) cancelBlow();
+      }
+      if (single.moved) {
+        if (cakePhase()) dragYaw = clamp(dragYaw + dx * 0.006, -1.3, 1.3);
+        else if (phase === "final") orbitOffset += dx * 0.0052;
+      }
+    }
   }
-  function onUp() {
-    if (dragging) { dragging = false; }
-    if (pressing) blowUp();
+  function onUp(e) {
+    if (!pointers[e.pointerId]) return;
+    delete pointers[e.pointerId];
+    pointerCount = Object.keys(pointers).length;
+    try { canvas.releasePointerCapture && canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (pointerCount < 2) {
+      if (pinch) { pinch = null; if (galleryZoom >= 2.05) galleryZoom = 1; }
+    }
+    if (single && single.id === e.pointerId) {
+      cancelSingle();
+      var quick = (Date.now() - single.t) < 200 && !single.moved;
+      var wasSingle = single; single = null;
+      if (pressing) { blowUp(); return; }
+      if (quick && phase === "ready" && !blown) quickBlow();
+    }
+    if (pointerCount === 0) { single = null; pinch = null; }
+  }
+  function onWheel(e) {
+    if (!stage || stage.hidden || lightboxOn) return;
+    var dy = e.deltaY || 0;
+    if (cakePhase()) {
+      e.preventDefault();
+      camZoom = clamp(camZoom * (1 + dy * 0.0012), 0.55, 1.7);
+    } else if (phase === "final") {
+      e.preventDefault();
+      galleryZoom = clamp(galleryZoom * (1 - dy * 0.0012), 1, 2.7);
+    }
   }
 
   /* ---------------- 主循环 ---------------- */
   function tick(ts) {
     raf = requestAnimationFrame(tick);
     var dt = lastT ? Math.min(0.05, (ts - lastT) / 1000) : 0.016;
-    lastT = ts;
-    timeT += dt;
+    lastT = ts; timeT += dt;
 
-    // 火焰 / 吹气缓动
     blowLerp += (blowTarget - blowLerp) * 0.14;
     if (glOk) {
+      // 相机远近：蛋糕态拉远以完整入镜；烟花/文字态回到 6.4；camZoom 为手势缩放
+      var targetZ = (cakePhase() || phase === "fire") ? cakeViewZ() : 6.4;
+      if (phase === "out" || phase === "fire") targetZ = 6.4;   // 吹灭后镜头缓缓推近到文字构图
+      camZ += (targetZ - camZ) * 0.055;
+      camera.position.z = camZ * camZoom;
+      camera.lookAt(0, 0.22, 0);
+
       cakeMat.uniforms.uTime.value = timeT;
       cakeMat.uniforms.uMorph.value = uMorph;
+      cakeMat.uniforms.uFire.value = uFire;
       cakeMat.uniforms.uShift.value = uShift;
       dustPts.material.uniforms.uTime.value = timeT;
       ringPts.material.uniforms.uTime.value = timeT;
       ringPts.rotation.y = timeT * 0.12;
-      var showFlames = phase !== "idle";
+      var showFlames = phase !== "idle" && uFire <= 0;
       for (var i = 0; i < flames.length; i++) {
         var f = flames[i];
         f.pts.visible = showFlames && uMorph > 0.4;
@@ -790,16 +1012,15 @@
           var alive = 1 - f.mat.uniforms.uOut.value;
           f.glow.visible = showFlames && uMorph > 0.4 && alive > 0.02;
           var gflick = 0.86 + 0.14 * Math.sin(timeT * 11.5 + i * 1.7);
-          f.glow.scale.set(0.62 * (0.92 + 0.12 * gflick) * (1 - blowLerp * 0.25), 0.86 * gflick * (1 - blowLerp * 0.35) * (0.4 + 0.6 * alive), 1);
+          f.glow.scale.set(0.6 * (0.92 + 0.12 * gflick) * (1 - blowLerp * 0.25), 0.82 * gflick * (1 - blowLerp * 0.35) * (0.4 + 0.6 * alive), 1);
           f.glow.material.opacity = 0.55 * alive * gflick * (1 - blowLerp * 0.25) * smooth01(uMorph);
         }
       }
-      // 旋转：蛋糕态轻轻摇头 + 可拖拽；粒子字态回正
-      var yawTarget = (phase === "ignite" || phase === "ready" || phase === "out") ? Math.sin(timeT * 0.32) * 0.3 + dragYaw : (phase === "morph" ? 0 : 0);
+      var yawTarget = (phase === "ignite" || phase === "ready" || phase === "out") ? Math.sin(timeT * 0.32) * 0.28 + dragYaw : 0;
       root3.rotation.y += (yawTarget - root3.rotation.y) * 0.06;
       renderer.render(scene, camera);
     }
-    layoutGallery(timeT);
+    layoutPhotos(timeT);
   }
   function startLoop() { if (raf) cancelAnimationFrame(raf); lastT = 0; raf = requestAnimationFrame(tick); }
   function stopLoop() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
@@ -809,19 +1030,20 @@
 
   function resetAll() {
     clearT(); stopMic(); closeLightbox();
-    blown = false; pressing = false; dragging = false;
-    uMorph = 0; uShift = 0; blowLerp = 0; blowTarget = 0; dragYaw = 0; timeT = 0;
+    blown = false; pressing = false; pointers = {}; pointerCount = 0; single = null; pinch = null; dragMoved = 0;
+    uMorph = 0; uFire = 0; uShift = 0; blowLerp = 0; blowTarget = 0; dragYaw = 0; timeT = 0; camZoom = 1; galleryZoom = 1; orbitOffset = 0; camZ = 6.4;
     for (var i = 0; i < 5; i++) flameOut[i] = 0;
-    stage.classList.remove("is-ready", "is-blowing", "candles-out", "is-final", "show-gallery", "px-leaving", "is-fallback");
+    photoMode = "off"; orbitShown = false; burstParams = []; photoPos = [];
+    stage.classList.remove("is-ready", "is-blowing", "candles-out", "is-final", "show-gallery", "show-float", "show-burst", "is-fire", "is-flash", "px-leaving", "is-fallback");
     stage.hidden = true;
     if (elSmoke) elSmoke.innerHTML = "";
+    if (elPhotos) Array.prototype.forEach.call(elPhotos.children, function (el) { el.style.opacity = "0"; });
     if (elMic) { elMic.hidden = true; elMic.disabled = false; elMic.classList.remove("is-on"); elMic.textContent = "用麦克风吹气"; }
     elBug.classList.remove("is-in", "is-poked");
     hideBubble();
-    Array.prototype.forEach.call(elPhotos.children, function (el) { el.style.transitionDelay = "0ms"; });
     if (glOk) {
-      cakeMat.uniforms.uMorph.value = 0; cakeMat.uniforms.uShift.value = 0;
-      for (var k = 0; k < flames.length; k++) { flames[k].mat.uniforms.uOut.value = 0; flames[k].mat.uniforms.uBlow.value = 0; if (flames[k].glow) { flames[k].glow.visible = false; } }
+      cakeMat.uniforms.uMorph.value = 0; cakeMat.uniforms.uFire.value = 0; cakeMat.uniforms.uShift.value = 0;
+      for (var k = 0; k < flames.length; k++) { flames[k].mat.uniforms.uOut.value = 0; flames[k].mat.uniforms.uBlow.value = 0; if (flames[k].glow) flames[k].glow.visible = false; }
       root3.rotation.y = 0;
     }
   }
@@ -834,20 +1056,20 @@
     document.body.classList.add("ck-lock");
     phase = "ignite";
     setSub("小熊虫把蛋糕端来啦");
-    startT = performance.now();
+    openT = performance.now();
 
     if (!glOk && !initGL()) {
-      // 没有 WebGL / Three 没加载：退化成 DOM 版（照片画廊 + 金色大字 + 按钮）
       stage.classList.add("is-fallback");
       elFallback.hidden = false;
-      timers.push(setTimeout(function () { showGallery(); }, 700));
-      timers.push(setTimeout(function () { enterFinal(); }, 1400));
+      timers.push(setTimeout(showGallery, 700));
+      timers.push(setTimeout(enterFinal, 1400));
       if (!REDUCED) { try { elClose.focus({ preventScroll: true }); } catch (e) {} }
       return;
     }
     elFallback.hidden = true;
     resize();
-    // 入场节奏
+    camZ = cakeViewZ(); camZoom = 1;
+
     var dur = REDUCED ? 500 : 2300;
     var t0 = performance.now();
     (function morphStep() {
@@ -857,6 +1079,7 @@
       if (p < 1) timers.push(setTimeout(morphStep, 40));
     })();
     timers.push(setTimeout(function () { elBug.classList.add("is-in"); }, REDUCED ? 200 : 1150));
+    timers.push(setTimeout(function () { if (phase === "ignite") showFloatPhotos(); }, 1050));
     timers.push(setTimeout(function () {
       if (phase !== "ignite") return;
       phase = "ready";
@@ -864,7 +1087,7 @@
       setSub("凑近一点 · 吹蜡烛吧");
       elMic.hidden = false;
       say("500 天快乐！凑近一点，吹蜡烛吧～", 3200);
-    }, REDUCED ? 700 : 2750));
+    }, REDUCED ? 700 : 2800));
 
     startLoop();
     if (!REDUCED) { try { elClose.focus({ preventScroll: true }); } catch (e) {} }
