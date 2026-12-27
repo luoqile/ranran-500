@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF4D6">
+<title>日子 · 冉冉的 500 天</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="days">
+
+<header class="topbar">
+  <span class="daypill"><span class="crown" aria-hidden="true"></span>第 <b data-day>500</b> 天</span>
+  <div class="daybar" aria-hidden="true"><i id="barFill"></i><b id="barMark"></b></div>
+  <button class="music-btn" id="musicBtn" type="button" aria-pressed="false" aria-label="播放配乐《船到桥头》" title="点一下听配乐"><span aria-hidden="true">♪</span></button>
+</header>
+
+<main>
+
+  <section class="days" id="days">
+    <p class="page-kicker">02 · 日子</p>
+    <h2 class="sec-title reveal">日子</h2>
+    <p class="sec-sub reveal">500 格，一格一天。带小芽的是被记下来的日子。</p>
+
+    <div class="card reveal">
+      <p class="count-line">今天 · 第 <b data-day>500</b> 天 ｜ 已经记下 <b id="recCount">10</b> 个日子</p>
+      <div class="matrix" id="matrix" role="img" aria-label=""></div>
+      <div class="legend" aria-hidden="true">
+        <span><i class="lg-dot"></i>过掉的日子</span>
+        <span><i class="lg-rec"></i>记录日</span>
+        <span><i class="lg-today"></i>今天</span>
+      </div>
+      <ol class="timeline" id="timeline"></ol>
+    </div>
+  </section>
+
+  <nav class="pager" aria-label="翻页">
+    <a href="index.html">← 封面</a>
+    <a class="next" href="map.html">下一页 · 地图 →</a>
+  </nav>
+
+</main>
+
+<nav class="tabbar" aria-label="页面导航">
+  <a href="index.html" data-tab="home">信</a>
+  <a href="days.html" data-tab="days">日子</a>
+  <a href="map.html" data-tab="map">地图</a>
+  <a href="road.html" data-tab="road">路</a>
+  <a href="draw.html" data-tab="draw">抽一站</a>
+  <a href="letter.html" data-tab="letter">收信</a>
+</nav>
+
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  var B = window.BUG, D = B.D, TOTAL = B.TOTAL, todayDay = B.todayDay;
+
+  // 记录日集合
+  var rec = {};
+  D.timeline.forEach(function (e) { rec[B.dayOf(e.date)] = true; });
+  var recCount = Object.keys(rec).length;
+  document.getElementById("recCount").textContent = recCount;
+
+  // 500 格点阵
+  var matrix = document.getElementById("matrix");
+  var html = "";
+  for (var i = 1; i <= TOTAL; i++) {
+    var cls = "dot";
+    if (i < todayDay) cls += " past";
+    if (i === todayDay) cls += " past today";
+    if (rec[i]) cls += " rec";
+    html += '<span class="' + cls + '"></span>';
+  }
+  matrix.innerHTML = html;
+  matrix.setAttribute("aria-label",
+    "500 天点阵：已过 " + todayDay + " 天，今天在第 " + todayDay + " 格；共有 " + recCount + " 个记录日，带小芽标出。");
+
+  // 时间线
+  var tl = document.getElementById("timeline");
+  D.timeline.forEach(function (e) {
+    var n = B.dayOf(e.date);
+    var li = document.createElement("li");
+    li.className = "event reveal" + (e.milestone ? " milestone" : "");
+    li.innerHTML =
+      '<span class="ev-date">' + B.fmtDate(e.date) + '</span>' +
+      '<span class="ev-top"><span class="chip ghost">第 ' + n + ' 天</span></span>' +
+      '<div class="ev-title">' + (e.milestone ? '<span class="crown" aria-hidden="true"></span>' : '') + e.title + '</div>' +
+      (e.note ? '<p class="ev-note">' + e.note + '</p>' : '');
+    tl.appendChild(li);
+  });
+})();
+</script>
+</body>
+</html>

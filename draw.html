@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF4D6">
+<title>抽一站 · 冉冉的 500 天</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="draw">
+
+<header class="topbar">
+  <span class="daypill"><span class="crown" aria-hidden="true"></span>第 <b data-day>500</b> 天</span>
+  <div class="daybar" aria-hidden="true"><i id="barFill"></i><b id="barMark"></b></div>
+  <button class="music-btn" id="musicBtn" type="button" aria-pressed="false" aria-label="播放配乐《船到桥头》" title="点一下听配乐"><span aria-hidden="true">♪</span></button>
+</header>
+
+<main>
+
+  <section class="draw" id="draw" aria-label="抽一站 回到那天">
+    <p class="page-kicker">05 · 抽一站</p>
+    <div class="card draw-card reveal">
+      <img class="draw-bug" src="mascot/bug-wave.webp" alt="" width="600" height="614" loading="lazy">
+      <h3>小熊虫帮你翻车票</h3>
+      <p class="sub">抽到哪一站，就回到哪一天。</p>
+      <button class="btn" id="btnDraw" type="button">抽一站，回到那天</button>
+      <div class="result" id="result" hidden aria-live="polite"></div>
+    </div>
+    <p class="sec-sub" style="margin:18px 4px 0;text-align:center">抽到哪一站都算数。想再看那一站的照片，点「就看这一站」。</p>
+  </section>
+
+  <nav class="pager" aria-label="翻页">
+    <a href="road.html">← 路</a>
+    <a class="next" href="letter.html">下一页 · 收信 →</a>
+  </nav>
+
+</main>
+
+<nav class="tabbar" aria-label="页面导航">
+  <a href="index.html" data-tab="home">信</a>
+  <a href="days.html" data-tab="days">日子</a>
+  <a href="map.html" data-tab="map">地图</a>
+  <a href="road.html" data-tab="road">路</a>
+  <a href="draw.html" data-tab="draw">抽一站</a>
+  <a href="letter.html" data-tab="letter">收信</a>
+</nav>
+
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  var B = window.BUG, D = B.D;
+  var pool = D.stations.slice();
+  var lastPicked = null;
+  var resultEl = document.getElementById("result");
+  var btn = document.getElementById("btnDraw");
+
+  function pickStation() {
+    var candidates = pool.filter(function (s) { return s.id !== lastPicked; });
+    var st = candidates[Math.floor(Math.random() * candidates.length)];
+    lastPicked = st.id;
+    return st;
+  }
+
+  function renderResult(st, animate) {
+    var n = B.dayOf(st.date);
+    resultEl.innerHTML =
+      '<img class="r-photo" src="' + st.photos[0] + '" alt="' + st.name + ' 的照片">' +
+      '<div class="r-head"><h4>' + st.name + (st.sub ? ' · ' + st.sub : '') + '</h4><span class="r-date">' + B.fmtDate(st.date) + '</span></div>' +
+      '<div style="margin-top:6px"><span class="chip">第 ' + n + ' 天</span></div>' +
+      '<p class="r-cap">' + st.caption + '</p>' +
+      '<div class="r-actions">' +
+        '<button class="btn small" type="button" data-act="again">再抽一次</button>' +
+        '<a class="btn ghost" href="road.html#st-' + st.id + '">就看这一站</a>' +
+      '</div>';
+    resultEl.hidden = false;
+    resultEl.classList.remove("flip");
+    if (animate && !B.reduceMotion) {
+      void resultEl.offsetWidth;
+      resultEl.classList.add("flip");
+    }
+  }
+
+  btn.addEventListener("click", function () {
+    renderResult(pickStation(), true);
+    if (!B.reduceMotion) {
+      try { resultEl.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
+    }
+  });
+
+  resultEl.addEventListener("click", function (ev) {
+    var t = ev.target.closest("[data-act='again']");
+    if (!t) return;
+    renderResult(pickStation(), true);
+  });
+})();
+</script>
+</body>
+</html>

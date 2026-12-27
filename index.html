@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF4D6">
+<title>冉冉的 500 天 · 封面</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="home">
+
+<!-- ============ 拆信开场（仅封面页） ============ -->
+<div class="envoy" id="envoy" role="dialog" aria-modal="true" aria-labelledby="envoyHint" hidden>
+  <div class="envoy-stage" id="envoyStage">
+    <p class="envoy-hint" id="envoyHint">有一封信，等你拆</p>
+    <div class="env-float">
+      <div class="envelope" id="envelope" aria-hidden="true">
+        <div class="env-back"></div>
+        <div class="env-letter" id="envLetter">
+          <div class="env-letter-head">
+            <span class="to"><b data-recipient>冉冉</b> 收</span>
+            <span class="from">from <span data-sender>你的我</span></span>
+          </div>
+          <div class="env-letter-body">
+            <i class="ln w92"></i><i class="ln w84"></i><i class="ln w88"></i><i class="ln w70"></i><i class="ln w56"></i>
+          </div>
+          <div class="env-letter-foot">
+            <span class="env-stamp"><span class="crown"></span></span>
+          </div>
+        </div>
+        <svg class="env-front" viewBox="0 0 300 200" aria-hidden="true">
+          <path class="ep-paper" d="M10 4 H290 Q296 4 296 10 V184 Q296 196 284 196 H16 Q4 196 4 184 V10 Q4 4 10 4 Z"/>
+          <path class="ep-line" d="M4 6 L150 113 L296 6"/>
+          <path class="ep-line ep-line-soft" d="M4 196 L116 110 M296 196 L184 110"/>
+        </svg>
+        <div class="env-flap" id="envFlap">
+          <div class="flap-face flap-out">
+            <svg viewBox="0 0 300 114" aria-hidden="true"><path d="M12 3 H288 Q296 3 292 10 L157 102 Q150 107 143 102 L8 10 Q4 3 12 3 Z"/></svg>
+          </div>
+          <div class="flap-face flap-in">
+            <svg viewBox="0 0 300 114" aria-hidden="true"><path d="M12 3 H288 Q296 3 292 10 L157 102 Q150 107 143 102 L8 10 Q4 3 12 3 Z"/></svg>
+          </div>
+        </div>
+        <div class="env-seal" id="envSeal"><span class="crown" aria-hidden="true"></span></div>
+      </div>
+    </div>
+    <button class="btn envoy-btn" id="envOpen" type="button">拆开信</button>
+    <button class="envoy-skip" id="envSkip" type="button">跳过，直接看信</button>
+  </div>
+</div>
+
+<header class="topbar">
+  <span class="daypill"><span class="crown" aria-hidden="true"></span>第 <b data-day>500</b> 天</span>
+  <div class="daybar" aria-hidden="true"><i id="barFill"></i><b id="barMark"></b></div>
+  <button class="music-btn" id="musicBtn" type="button" aria-pressed="false" aria-label="播放配乐《船到桥头》" title="点一下听配乐"><span aria-hidden="true">♪</span></button>
+</header>
+
+<main tabindex="-1">
+
+  <!-- 封面 -->
+  <section class="hero" id="top">
+    <div class="hero-main">
+      <div class="hero-text">
+        <p class="hero-kicker">2025.08.18 · 第 1 天</p>
+        <h1 class="sticker">
+          <span class="l1"><span data-recipient>冉冉</span>的</span>
+          <span class="l2"><span data-total>500</span><em>天</em></span>
+        </h1>
+      </div>
+      <img class="hero-bug" src="mascot/bug-cheers.webp" alt="" width="514" height="720">
+    </div>
+    <p class="hero-hook"><span data-hook>有些话，走着走着就到了。</span></p>
+    <button class="env-replay" id="replayEnv" type="button">再看一遍拆信</button>
+    <div class="scroll-hint" aria-hidden="true">往下看 <span>▼</span></div>
+  </section>
+
+  <!-- 信前一句 -->
+  <section class="letter" aria-label="信前一句">
+    <div class="card letter-card reveal">
+      <span class="tape" aria-hidden="true"></span>
+      <div id="letterLines"></div>
+      <img class="peek" src="mascot/bug-peek.webp" alt="" width="300" height="300" loading="lazy">
+    </div>
+  </section>
+
+  <div class="cta-row reveal">
+    <a class="btn" href="days.html">往后翻 · 日子 →</a>
+  </div>
+
+  <nav class="pager" aria-label="翻页">
+    <span class="spacer"></span>
+    <a class="next" href="days.html">下一站 · 日子 →</a>
+  </nav>
+
+</main>
+
+<nav class="tabbar" aria-label="页面导航">
+  <a href="index.html" data-tab="home">信</a>
+  <a href="days.html" data-tab="days">日子</a>
+  <a href="map.html" data-tab="map">地图</a>
+  <a href="road.html" data-tab="road">路</a>
+  <a href="draw.html" data-tab="draw">抽一站</a>
+  <a href="letter.html" data-tab="letter">收信</a>
+</nav>
+
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  var D = window.DATA, box = document.getElementById("letterLines");
+  D.meta.letter.forEach(function (line, i) {
+    var p = document.createElement("p");
+    if (i === 0) p.className = "big";
+    p.textContent = line;
+    box.appendChild(p);
+  });
+})();
+</script>
+<script>
+(function () {
+  var KEY = "bug500-env";
+  var envoy = document.getElementById("envoy");
+  var env = document.getElementById("envelope");
+  var stage = document.getElementById("envoyStage");
+  var btnOpen = document.getElementById("envOpen");
+  var btnSkip = document.getElementById("envSkip");
+  var replay = document.getElementById("replayEnv");
+  var main = document.querySelector("main");
+  var topbar = document.querySelector(".topbar");
+  var tabbar = document.querySelector(".tabbar");
+  var reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var timers = [], playing = false;
+
+  function remember() { try { sessionStorage.setItem(KEY, "1"); } catch (e) {} }
+  function seen() { try { return sessionStorage.getItem(KEY) === "1"; } catch (e) { return false; } }
+
+  function lock(on) {
+    document.body.classList.toggle("env-lock", on);
+    [main, topbar, tabbar].forEach(function (el) {
+      if (!el) return;
+      if (on) el.setAttribute("aria-hidden", "true"); else el.removeAttribute("aria-hidden");
+    });
+  }
+
+  function finish() {
+    timers.forEach(clearTimeout); timers = [];
+    remember();
+    lock(false);
+    document.body.classList.add("env-done");
+    playing = false;
+    envoy.classList.add("is-leaving");
+    setTimeout(function () {
+      envoy.hidden = true;
+      envoy.classList.remove("is-leaving", "is-opening");
+      env.classList.remove("is-sealing", "is-open", "is-rise", "is-unfold");
+      if (main) { try { main.focus({ preventScroll: true }); } catch (e) {} }
+    }, 700);
+  }
+
+  function play() {
+    if (playing) return;
+    playing = true;
+    timers.forEach(clearTimeout); timers = [];
+    window.scrollTo(0, 0);
+    envoy.hidden = false;
+    document.body.classList.remove("env-done");
+    lock(true);
+    envoy.classList.remove("is-leaving", "is-opening");
+    env.classList.remove("is-sealing", "is-open", "is-rise", "is-unfold");
+    void env.offsetWidth;                       // 让复位生效，再开始
+    envoy.classList.add("is-opening");
+    timers.push(setTimeout(function () { env.classList.add("is-sealing"); }, 30));
+    timers.push(setTimeout(function () { env.classList.add("is-open"); }, 330));   // 封盖翻开
+    timers.push(setTimeout(function () { env.classList.add("is-rise"); }, 700));   // 信纸抽出
+    timers.push(setTimeout(function () { env.classList.add("is-unfold"); }, 1320)); // 信纸展开
+    timers.push(setTimeout(finish, 2480));                                          // 收场
+  }
+
+  btnOpen.addEventListener("click", play);
+  env.addEventListener("click", play);
+  btnSkip.addEventListener("click", function () {
+    if (playing) return;
+    remember();
+    envoy.hidden = true;
+    document.body.classList.add("env-done");
+    lock(false);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !envoy.hidden && !playing) { btnSkip.click(); }
+  });
+  if (replay) {
+    replay.addEventListener("click", function () {
+      playing = false;
+      try { sessionStorage.removeItem(KEY); } catch (e) {}
+      play();
+    });
+  }
+
+  if (reduced || seen()) {
+    envoy.hidden = true;
+    document.body.classList.add("env-done");
+  } else {
+    envoy.hidden = false;
+    lock(true);
+    setTimeout(function () { try { btnOpen.focus({ preventScroll: true }); } catch (e) {} }, 60);
+  }
+})();
+</script>
+</body>
+</html>

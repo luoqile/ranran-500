@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF4D6">
+<title>路 · 冉冉的 500 天</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="road">
+
+<header class="topbar">
+  <span class="daypill"><span class="crown" aria-hidden="true"></span>第 <b data-day>500</b> 天</span>
+  <div class="daybar" aria-hidden="true"><i id="barFill"></i><b id="barMark"></b></div>
+  <button class="music-btn" id="musicBtn" type="button" aria-pressed="false" aria-label="播放配乐《船到桥头》" title="点一下听配乐"><span aria-hidden="true">♪</span></button>
+</header>
+
+<main>
+
+  <section class="road" id="road">
+    <p class="page-kicker">04 · 路</p>
+    <h2 class="sec-title reveal">路</h2>
+    <p class="stats reveal" id="stats"></p>
+    <div id="stations"></div>
+    <div class="next reveal" id="st-next"></div>
+
+    <div class="cta-row reveal">
+      <a class="btn" href="draw.html">让小熊虫翻张车票 →</a>
+    </div>
+  </section>
+
+  <nav class="pager" aria-label="翻页">
+    <a href="map.html">← 地图</a>
+    <a class="next" href="draw.html">下一页 · 抽一站 →</a>
+  </nav>
+
+</main>
+
+<nav class="tabbar" aria-label="页面导航">
+  <a href="index.html" data-tab="home">信</a>
+  <a href="days.html" data-tab="days">日子</a>
+  <a href="map.html" data-tab="map">地图</a>
+  <a href="road.html" data-tab="road">路</a>
+  <a href="draw.html" data-tab="draw">抽一站</a>
+  <a href="letter.html" data-tab="letter">收信</a>
+</nav>
+
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  var B = window.BUG, D = B.D;
+
+  // 照片画幅：竖图 3:4，方图 1:1，其余 4:3
+  var RATIOS = {
+    "img/02-beijing1-rose.jpg": "square",
+    "img/03-shijiazhuang-snow-night.jpg": "portrait",
+    "img/09-handan2-cake.jpg": "portrait",
+    "img/10-taiyuan-ticket.jpg": "portrait",
+    "img/11-beijing2-lake.jpg": "portrait",
+    "img/12-beijing2-hutong.jpg": "square"
+  };
+
+  var first = D.stations[0], last = D.stations[D.stations.length - 1];
+  document.getElementById("stats").innerHTML =
+    "走过 <b>" + D.stations.length + "</b> 站 ｜ 第一站 <b>" + first.name + "</b> ｜ 最新一站 <b>" + last.name + "</b> ｜ 下一站 <b>" + D.nextStop.name + "</b>";
+
+  var wrap = document.getElementById("stations");
+  var totalStr = B.pad(D.stations.length);
+
+  D.stations.forEach(function (st, idx) {
+    var n = B.dayOf(st.date);
+    var altBase = st.name + (st.sub ? " · " + st.sub : "");
+    var photos = st.photos.map(function (src, pi) {
+      var ratio = RATIOS[src] || "";
+      var alt = altBase + " 第 " + (pi + 1) + " 张照片";
+      if (st.photos.length > 1) alt += "（共 " + st.photos.length + " 张）";
+      return '<figure class="polaroid ' + ratio + '">' +
+               '<span class="tape" aria-hidden="true"></span>' +
+               '<img src="' + src + '" alt="' + alt + '" loading="lazy" decoding="async">' +
+             '</figure>';
+    }).join("");
+
+    var art = document.createElement("article");
+    art.className = "station reveal";
+    art.id = "st-" + st.id;
+    art.innerHTML =
+      '<span class="st-no">' + B.pad(idx + 1) + ' / ' + totalStr + '</span>' +
+      '<div class="card">' +
+        '<div class="photos">' + photos + '</div>' +
+        '<div class="st-meta">' +
+          '<h3 class="st-name">' + st.name + (st.sub ? '<small>' + st.sub + '</small>' : '') + '</h3>' +
+          '<div class="st-right">' +
+            '<span class="chip">第 ' + n + ' 天</span>' +
+            '<span class="st-date">' + B.fmtDate(st.date) + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<p class="st-caption">' + st.caption + '</p>' +
+      '</div>';
+    wrap.appendChild(art);
+  });
+
+  document.getElementById("st-next").innerHTML =
+    '<img class="next-bug" src="mascot/bug-peek.webp" alt="" width="300" height="300" loading="lazy">' +
+    '<h3>' + D.nextStop.name + '</h3>' +
+    '<p>' + D.nextStop.note + '</p>' +
+    '<span class="chip ghost">待出发</span>';
+})();
+</script>
+</body>
+</html>

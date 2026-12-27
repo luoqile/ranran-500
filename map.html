@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF4D6">
+<title>地图 · 冉冉的 500 天</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="map">
+
+<header class="topbar">
+  <span class="daypill"><span class="crown" aria-hidden="true"></span>第 <b data-day>500</b> 天</span>
+  <div class="daybar" aria-hidden="true"><i id="barFill"></i><b id="barMark"></b></div>
+  <button class="music-btn" id="musicBtn" type="button" aria-pressed="false" aria-label="播放配乐《船到桥头》" title="点一下听配乐"><span aria-hidden="true">♪</span></button>
+</header>
+
+<main>
+
+  <section class="mapsec" id="map">
+    <p class="page-kicker">03 · 地图</p>
+    <h2 class="sec-title reveal">我们的小地图</h2>
+    <p class="sec-sub reveal">去过的地方，一省一省亮起来；点编号或下面的城市，看那一站。</p>
+
+    <div class="card map-card reveal">
+      <p class="map-stat" id="mapStat"></p>
+      <div class="map-wrap" id="mapWrap">
+        <svg class="map-svg" id="chinaSvg" viewBox="" role="img" aria-label="我们去过的中国地图">
+          <g id="provs"></g>
+          <g id="routeLayer"></g>
+          <g id="leaders"></g>
+        </svg>
+        <div class="pins" id="pins"></div>
+        <div class="nanhai" aria-hidden="true"><svg id="nanhaiSvg" viewBox=""></svg></div>
+      </div>
+      <div class="map-legend" id="mapLegend" role="group" aria-label="城市列表（点城市看那一站）"></div>
+      <p class="map-foot">淡黄 = 去过的省份，橘红编号 = 去过的城市，虚线白点 = 下一站。底图据 <a href="https://github.com/zkeyoned/map-of-us-template" target="_blank" rel="noopener">zkeyoned/map-of-us-template</a>（MIT）的省界数据简化而来，仅作示意。</p>
+
+      <!-- 点城市后出现的小卡 -->
+      <div class="city-sheet" id="citySheet" hidden>
+        <div class="sheet-head">
+          <h3 id="sheetTitle" tabindex="-1">城市</h3>
+          <button class="btn tiny ghost" id="sheetClose" type="button">收起</button>
+        </div>
+        <p class="sheet-sub" id="sheetSub"></p>
+        <div id="sheetBody"></div>
+      </div>
+    </div>
+
+    <div class="cta-row reveal">
+      <a class="btn" href="road.html">去看每一站的照片 →</a>
+    </div>
+  </section>
+
+  <nav class="pager" aria-label="翻页">
+    <a href="days.html">← 日子</a>
+    <a class="next" href="road.html">下一页 · 路 →</a>
+  </nav>
+
+</main>
+
+<nav class="tabbar" aria-label="页面导航">
+  <a href="index.html" data-tab="home">信</a>
+  <a href="days.html" data-tab="days">日子</a>
+  <a href="map.html" data-tab="map">地图</a>
+  <a href="road.html" data-tab="road">路</a>
+  <a href="draw.html" data-tab="draw">抽一站</a>
+  <a href="letter.html" data-tab="letter">收信</a>
+</nav>
+
+<script src="data.js"></script>
+<script src="map-data.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  var B = window.BUG, D = B.D, M = window.CHINA_MAP;
+  var RAD = Math.PI / 180;
+
+  /* 拥挤区域的城市：把编号钉挪到空处再用引线指回真实位置（dx, dy 为 viewBox 单位偏移；标签放哪侧） */
+  var PIN_UI = {
+    "太原":   [-149, -73],
+    "阳泉":   [10, -146],
+    "石家庄": [139, -155],
+    "北京":   [205, -29],
+    "秦皇岛": [195, 74],
+    "上海":   [102, 10],
+    "桂林":   [-115, 33],
+    "邯郸":   [-5, 110]
+  };
+
+  function projX(lng) { return M.proj.ox + (lng * RAD - M.proj.mxMin) * M.proj.s; }
+  function projY(lat) { return M.proj.oy + (M.proj.myMax - Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2))) * M.proj.s; }
+
+  /* ---------- 省份：按去过的城市点亮所在省 ---------- */
+  var lit = {};
+  D.stations.forEach(function (st) {
+    var c = D.cities && D.cities[st.name];
+    if (c && c.adcode) lit[c.adcode] = true;
+  });
+  var svg = document.getElementById("chinaSvg");
+  svg.setAttribute("viewBox", M.viewBox);
+  var provHtml = "";
+  M.provinces.forEach(function (p) {
+    if (!p.d) return;
+    provHtml += '<path class="prov' + (lit[p.ad] ? " lit" : "") + '" d="' + p.d + '"' +
+      (lit[p.ad] ? '><title>' + p.name + '</title></path>' : "></path>");
+  });
+  document.getElementById("provs").innerHTML = provHtml;
+
+  /* 南海诸岛小图 */
+  var ns = document.getElementById("nanhaiSvg");
+  ns.setAttribute("viewBox", "0 0 " + M.dash.w + " " + M.dash.h);
+  ns.innerHTML = '<path d="' + M.dash.d + '" fill="none" stroke="#4A2E1B" stroke-width="0.9" stroke-opacity="0.65"></path>' +
+    '<text x="' + (M.dash.w / 2) + '" y="' + (M.dash.h - 2) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#4A2E1B" fill-opacity="0.7">南海诸岛</text>';
+
+  /* ---------- 城市分组（同名城市合并：北京两次、邯郸两次） ---------- */
+  var order = [], groups = {};
+  D.stations.forEach(function (st) {
+    var c = D.cities && D.cities[st.name];
+    if (!c) return;
+    if (!groups[st.name]) {
+      groups[st.name] = { name: st.name, lat: c.lat, lng: c.lng, visits: [], next: false };
+      order.push(st.name);
+    }
+    groups[st.name].visits.push(st);
+  });
+  var nxt = D.nextStop, nc = nxt && D.cities && D.cities[nxt.name];
+  if (nc && !groups[nxt.name]) {
+    groups[nxt.name] = { name: nxt.name, lat: nc.lat, lng: nc.lng, visits: [], next: true };
+    order.push(nxt.name);
+  }
+  order.forEach(function (name, i) { groups[name].no = i + 1; });
+
+  /* ---------- 路线（第一次去的新城市顺序） ---------- */
+  var routePts = order.filter(function (n) { return !groups[n].next; })
+    .map(function (n) { return projX(groups[n].lng).toFixed(1) + "," + projY(groups[n].lat).toFixed(1); });
+  if (routePts.length > 1) {
+    document.getElementById("routeLayer").innerHTML = '<polyline class="route" points="' + routePts.join(" ") + '"></polyline>';
+  }
+
+  /* ---------- 编号钉 + 引线 ---------- */
+  var leaders = "", pinsHtml = "";
+  order.forEach(function (name) {
+    var g = groups[name];
+    var ax = projX(g.lng), ay = projY(g.lat);
+    var ui = PIN_UI[name] || [0, -46, "top"];
+    var dx = ax + ui[0], dy = ay + ui[1];
+    leaders += '<line class="leader" x1="' + ax.toFixed(1) + '" y1="' + ay.toFixed(1) + '" x2="' + dx.toFixed(1) + '" y2="' + dy.toFixed(1) + '"></line>' +
+               '<circle class="anchor-dot" cx="' + ax.toFixed(1) + '" cy="' + ay.toFixed(1) + '" r="3.4"></circle>';
+    var aria = g.next
+      ? g.name + "，下一站，还没去，点开看看"
+      : g.name + "，" + (g.visits.length > 1 ? "去过 " + g.visits.length + " 次" : "去过") + "，点开看这一站";
+    pinsHtml += '<button type="button" class="pin' + (g.next ? " next" : "") + '" data-city="' + g.name + '"' +
+      ' style="left:' + (dx / M.w * 100).toFixed(2) + '%;top:' + (dy / M.h * 100).toFixed(2) + '%"' +
+      ' aria-label="' + aria + '">' +
+      '<span aria-hidden="true">' + B.pad(g.no) + '</span>' +
+      '</button>';
+  });
+  document.getElementById("leaders").innerHTML = leaders;
+  document.getElementById("pins").innerHTML = pinsHtml;
+
+  var legendHtml = order.map(function (name) {
+    var g = groups[name];
+    return '<button type="button" class="city-chip' + (g.next ? " next" : "") + '" data-city="' + name + '">' +
+      '<i aria-hidden="true">' + B.pad(g.no) + '</i>' + g.name + '</button>';
+  }).join("");
+  document.getElementById("mapLegend").innerHTML = legendHtml;
+
+  /* ---------- 统计句 ---------- */
+  var visitedCities = order.filter(function (n) { return !groups[n].next; }).length;
+  var nextCities = order.filter(function (n) { return groups[n].next; }).length;
+  document.getElementById("mapStat").innerHTML =
+    "点亮 <b>" + Object.keys(lit).length + "</b> 个省 · <b>" + order.length + "</b> 座城 ｜ 已出发 <b>" + visitedCities + "</b> 座" +
+    (nextCities ? " · 待出发 <b>" + nextCities + "</b> 座（" + D.nextStop.name + "）" : "");
+
+  svg.setAttribute("aria-label",
+    "中国地图：点亮的省份有 " + M.provinces.filter(function (p) { return lit[p.ad]; }).map(function (p) { return p.name; }).join("、") +
+    "；编号 " + order.length + " 座城市，点编号可看对应站点。");
+
+  /* ---------- 点编号 → 城市小卡 ---------- */
+  var sheet = document.getElementById("citySheet");
+  var sheetTitle = document.getElementById("sheetTitle");
+  var sheetSub = document.getElementById("sheetSub");
+  var sheetBody = document.getElementById("sheetBody");
+  var lastPin = null;
+
+  function openCity(name, pin) {
+    var g = groups[name];
+    if (!g) return;
+    lastPin = pin || null;
+    sheetTitle.textContent = g.name;
+    if (g.next) {
+      sheetSub.textContent = "下一站 · 还没出发";
+      sheetBody.innerHTML =
+        '<a class="visit" href="road.html#st-next">' +
+          '<img src="mascot/bug-peek.webp" alt="" loading="lazy">' +
+          '<span class="visit-main"><b>' + g.name + '</b><span>' + D.nextStop.note + '</span></span>' +
+          '<span class="visit-go">看空位 →</span>' +
+        '</a>';
+    } else {
+      sheetSub.textContent = "去过 " + g.visits.length + " 次";
+      sheetBody.innerHTML = g.visits.map(function (st) {
+        var d = B.dayOf(st.date);
+        return '<a class="visit" href="road.html#st-' + st.id + '">' +
+          '<img src="' + st.photos[0] + '" alt="" loading="lazy">' +
+          '<span class="visit-main"><b>' + g.name + (st.sub ? ' · ' + st.sub : '') + '</b>' +
+          '<span>' + B.fmtDate(st.date) + ' · 第 ' + d + ' 天</span></span>' +
+          '<span class="visit-go">去看 →</span>' +
+        '</a>';
+      }).join("");
+    }
+    sheet.hidden = false;
+    sheet.classList.remove("pop");
+    if (!B.reduceMotion) { void sheet.offsetWidth; sheet.classList.add("pop"); }
+    try { sheetTitle.focus({ preventScroll: true }); } catch (e) {}
+    try { sheet.scrollIntoView({ block: "nearest", behavior: B.reduceMotion ? "auto" : "smooth" }); } catch (e) {}
+  }
+
+  document.getElementById("pins").addEventListener("click", function (ev) {
+    var btn = ev.target.closest(".pin");
+    if (btn) openCity(btn.getAttribute("data-city"), btn);
+  });
+  document.getElementById("mapLegend").addEventListener("click", function (ev) {
+    var btn = ev.target.closest(".city-chip");
+    if (btn) openCity(btn.getAttribute("data-city"), btn);
+  });
+  document.getElementById("sheetClose").addEventListener("click", function () {
+    sheet.hidden = true;
+    if (lastPin) { try { lastPin.focus({ preventScroll: true }); } catch (e) {} }
+  });
+})();
+</script>
+</body>
+</html>

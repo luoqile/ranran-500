@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF4D6">
+<title>收信 · 冉冉的 500 天</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="letter">
+
+<header class="topbar">
+  <span class="daypill"><span class="crown" aria-hidden="true"></span>第 <b data-day>500</b> 天</span>
+  <div class="daybar" aria-hidden="true"><i id="barFill"></i><b id="barMark"></b></div>
+  <button class="music-btn" id="musicBtn" type="button" aria-pressed="false" aria-label="播放配乐《船到桥头》" title="点一下听配乐"><span aria-hidden="true">♪</span></button>
+</header>
+
+<main>
+
+  <section class="closing" id="closing">
+    <p class="page-kicker">06 · 收信</p>
+    <div class="card closing-card reveal">
+      <span class="tape" aria-hidden="true"></span>
+      <h2><span class="hl" id="closingTitle">500 天快乐</span></h2>
+      <div id="closingLines"></div>
+      <div class="sign">
+        <div class="sig-name">—— <span data-sender>你的我</span></div>
+        <div class="sig-date" id="closingDate">2026.12.30</div>
+      </div>
+      <div class="stamp" aria-hidden="true">小熊虫<br>盖章</div>
+      <p class="quote" id="quote"></p>
+    </div>
+
+    <p class="page-no">— <span data-day>500</span> / <span data-total>500</span> —</p>
+
+    <div class="closing-actions reveal">
+      <a class="btn ghost" href="index.html">再读一遍</a>
+      <a class="btn ghost" href="road.html#st-beijing2">重看最后一站</a>
+    </div>
+
+    <nav class="pager" aria-label="翻页">
+      <a href="draw.html">← 抽一站</a>
+      <a class="next" href="index.html">回到封面 ↺</a>
+    </nav>
+
+    <p class="credit">小熊虫形象 © ACHI ｜ 本页只作私人纪念，不作商用 ｜ 配乐：八音盒《船到桥头》（自制）</p>
+  </section>
+
+</main>
+
+<nav class="tabbar" aria-label="页面导航">
+  <a href="index.html" data-tab="home">信</a>
+  <a href="days.html" data-tab="days">日子</a>
+  <a href="map.html" data-tab="map">地图</a>
+  <a href="road.html" data-tab="road">路</a>
+  <a href="draw.html" data-tab="draw">抽一站</a>
+  <a href="letter.html" data-tab="letter">收信</a>
+</nav>
+
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  var D = window.DATA;
+  document.getElementById("closingTitle").textContent = D.meta.closingTitle;
+  var box = document.getElementById("closingLines");
+  D.meta.closingLines.forEach(function (line) {
+    var p = document.createElement("p");
+    p.textContent = line;
+    box.appendChild(p);
+  });
+  document.getElementById("closingDate").textContent = D.meta.closingDate;
+  document.getElementById("quote").textContent = "——「" + D.meta.quote + "」";
+})();
+</script>
+</body>
+</html>
