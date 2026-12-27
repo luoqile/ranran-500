@@ -91,7 +91,8 @@
       '</div>' +
       '<div class="px-plush" id="pxPlush" hidden>' +
         '<canvas id="pxPlushCanvas"></canvas>' +
-        '<div class="px-plush-hint" id="pxPlushHint">摸摸它 · 捏扁它 · 双指捏捏试试</div>' +
+        '<div class="px-plush-hint" id="pxPlushHint">摸头 · 挠肚 · 摘王冠 · 长按弹飞 · 随便拖</div>' +
+        '<div class="px-plush-charge" id="pxPlushCharge" hidden><i></i></div>' +
         '<div class="px-plush-bubble" id="pxPlushBubble" aria-live="polite"></div>' +
       '</div>' +
       '<button class="px-mic" id="pxMic" type="button" hidden>用麦克风吹气</button>' +
@@ -731,7 +732,7 @@
       if (window.BugPlush) {
         try {
           plushApi = window.BugPlush.create({
-            root: $("#pxPlush"), canvas: $("#pxPlushCanvas"), bubble: $("#pxPlushBubble"), hint: $("#pxPlushHint")
+            root: $("#pxPlush"), canvas: $("#pxPlushCanvas"), bubble: $("#pxPlushBubble"), hint: $("#pxPlushHint"), charge: $("#pxPlushCharge")
           });
         } catch (e) { plushApi = null; }
       }
@@ -1107,7 +1108,7 @@
     for (var i = 0; i < 5; i++) flameOut[i] = 0;
     photoMode = "off"; orbitShown = false; burstParams = []; photoPos = [];
     stage.classList.remove("is-ready", "is-blowing", "candles-out", "is-final", "show-gallery", "show-float", "show-burst", "is-fire", "is-flash", "is-zooming", "px-leaving", "is-fallback", "plush-on");
-    if (plushApi) { try { plushApi.setActive(false); } catch (e) {} }
+    if (plushApi) { try { plushApi.setActive(false); if (plushApi.resetToy) plushApi.resetToy(); } catch (e) {} }
     stage.hidden = true;
     if (elSmoke) elSmoke.innerHTML = "";
     if (elPhotos) Array.prototype.forEach.call(elPhotos.children, function (el) { el.style.opacity = "0"; });
@@ -1173,7 +1174,7 @@
     if (!stage || stage.hidden || closing) return;
     closing = true;
     clearT(); stopMic(); stopLoop();
-    if (plushApi) { try { plushApi.setActive(false); } catch (e) {} }
+    if (plushApi) { try { plushApi.setActive(false); if (plushApi.resetToy) plushApi.resetToy(); } catch (e) {} }
     stage.classList.remove("plush-on");
     stage.classList.add("px-leaving");
     closeTimer = setTimeout(function () {
@@ -1185,5 +1186,5 @@
     }, 420);
   }
 
-  window.BugCake = { open: open, close: close };
+  window.BugCake = { open: open, close: close, debugPlush: function () { try { return (plushApi && plushApi.debugState) ? plushApi.debugState() : null; } catch (e) { return null; } } };
 })();

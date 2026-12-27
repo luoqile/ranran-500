@@ -1566,3 +1566,33 @@ body.gate-lock .topbar .music-btn,body.env-lock .topbar .music-btn{pointer-event
 @media (prefers-reduced-motion: reduce){
   .dot.past,.dot.grow-in,.dot.just-lit,.dot.today,.dot.today::after,.past500-note{animation:none !important}
 }
+
+/* ==========================================================
+   软体 3D 小熊虫 v2：自由拖动定位、王冠悬浮交互、蓄力条、气泡防出屏
+   ========================================================== */
+.px-plush.is-moved{left:0;top:0;bottom:auto;transition:opacity .35s ease}  /* 拖动期间不走 transform 过渡，1:1 跟手 */
+.px-plush-bubble.align-l{left:6px;transform:translateY(8px) scale(.88);transform-origin:0 100%}
+.px-plush-bubble.align-l.show{transform:translateY(0) scale(1)}
+.px-plush-bubble.align-l::after{left:22px;margin-left:0}
+.px-plush-bubble.align-r{left:auto;right:6px;transform:translateY(8px) scale(.88);transform-origin:100% 100%}
+.px-plush-bubble.align-r.show{transform:translateY(0) scale(1)}
+.px-plush-bubble.align-r::after{left:auto;right:18px;margin-left:0}
+.px-stage.is-final .px-final{z-index:18}   /* 玩偶拖过去也不挡「再吹一次/收下蛋糕」按钮点击 */
+
+.px-plush-charge{position:absolute;left:50%;bottom:2px;transform:translateX(-50%);width:146px;height:15px;
+  background:var(--paper);border:2.5px solid var(--cocoa);border-radius:999px;box-shadow:0 3px 0 rgba(0,0,0,.35);
+  overflow:hidden;z-index:3;pointer-events:none}
+.px-plush-charge[hidden]{display:none}
+.px-plush-charge i{display:block;height:100%;width:0;background:linear-gradient(90deg,#FFD24A,#F26B4E)}
+
+/* 无 WebGL 兜底玩偶的迷你王冠 */
+.px-plush.is-dom-fallback .px-plush-dom-card{position:relative}
+.dom-mini-crown{position:absolute;left:50%;top:-20px;transform:translateX(-50%);font-style:normal;font-size:32px;
+  color:#F6A623;-webkit-text-stroke:3px var(--cocoa);paint-order:stroke fill;pointer-events:none;transition:opacity .25s ease}
+.px-plush.crown-off .dom-mini-crown{opacity:0}
+
+/* 气泡固定两行贴纸高度与舒适锚点：不碰上方粒子字，也不遮玩偶表情 */
+.px-plush-bubble{text-wrap:balance}
+.px-plush-bubble{bottom:73%;max-width:216px;min-width:140px;font-size:12px;line-height:1.45;padding:7px 10px}
+.px-plush-bubble{line-height:1.45}
+.px-plush-bubble.show{display:block}
