@@ -1339,3 +1339,30 @@ body[data-page="games"] .game{padding-top:24px;scroll-margin-top:76px}
 /* 粒子舞台：文字放大转场时的轻微镜头推近（丝滑过渡） */
 .px-stage.is-zooming .px-canvas{transform:scale(1.03)}
 .px-stage.is-zooming .px-photos{transition:opacity .5s ease}
+
+/* ==========================================================
+   信盖翻开 v3（修「盖子悬空、尖朝下」的观感）：
+   前盖先绕上沿掀起、向后倒下隐去（0.5s）→ 信封内衬的三角片从信封口内侧翻上来立住
+   （底边贴在信封上沿、尖朝上，略带回弹），然后信纸再从里面抽出来
+   ========================================================== */
+.env-flap{
+  transform-origin:50% 0;transform:rotateX(0deg);opacity:1;backface-visibility:visible;
+  transition: transform .56s cubic-bezier(.34,.12,.24,1.16) .2s, opacity .14s linear .64s;
+}
+.envelope.is-open .env-flap{
+  transform:rotateX(-94deg);opacity:0;
+  transition: transform .5s cubic-bezier(.42,.04,.32,1), opacity .1s linear .42s;
+}
+.flap-in{display:none}
+.env-flap-open{
+  position:absolute;left:0;width:100%;height:57%;top:-57%;z-index:1;pointer-events:none;
+  transform-origin:50% 100%;transform:rotateX(86deg);opacity:0;
+  transition: transform .5s cubic-bezier(.38,.04,.4,1), opacity .16s ease .3s;
+}
+.envelope.is-open .env-flap-open{
+  transform:rotateX(0deg);opacity:1;
+  transition: transform .76s cubic-bezier(.2,1.18,.32,1) .12s, opacity .2s ease .12s;
+}
+.env-flap-open svg{display:block;width:100%;height:100%;overflow:visible}
+.env-flap-open .lining{fill:#FFF7E2;stroke:var(--cocoa);stroke-width:3;stroke-linejoin:round}
+.env-flap-open .lining-2{fill:#FFFCF3;opacity:.9}
