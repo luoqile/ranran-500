@@ -56,7 +56,7 @@
       <img class="after-bug" src="mascot/bug-peek.webp" alt="" width="300" height="300">
       <div class="reward-slot" aria-live="polite"></div>
       <div class="after-actions">
-        <a class="btn" href="index.html">再读一遍信</a>
+        <a class="btn" href="index.html?replay=1">再读一遍信</a>
         <button class="btn ghost" id="foldBack" type="button">留在这页</button>
       </div>
     </div>
@@ -87,7 +87,7 @@
     <p class="fold-hint reveal">点一下，小熊虫把信折好、装回信封，再看看下一站</p>
 
     <div class="closing-actions reveal">
-      <a class="btn ghost" href="index.html">再读一遍</a>
+      <a class="btn ghost" href="index.html?replay=1">再读一遍</a>
       <a class="btn ghost" href="road.html#st-beijing2">重看最后一站</a>
     </div>
 
@@ -140,7 +140,7 @@
   var timers = [], playing = false;
 
   function clearT() { timers.forEach(clearTimeout); timers = []; }
-  function resetEnv() { env.classList.remove("is-sealing", "is-unsealed", "is-open", "is-rise", "is-unfold", "no-anim"); }
+  function resetEnv() { env.classList.remove("is-sealing", "is-unsealed", "is-open", "is-rise", "is-unfold", "is-seal-back", "is-reappear", "no-anim"); }
   function lock(on) {
     var main = document.querySelector("main"), topbar = document.querySelector(".topbar"), tabbar = document.querySelector(".tabbar");
     [main, topbar, tabbar].forEach(function (el) {
@@ -149,7 +149,7 @@
     });
   }
 
-  /* 收信动画：摆成「已拆开」→ 信纸折回 → 滑回信封 → 封盖合上 → 封口贴贴回 → 下一站 秦皇岛 */
+  /* 收信动画：已拆开的信从 .94 倍柔和淡入 → 信纸折回 → 滑回信封 → 封盖合上 → 封口贴弹回 → 「下一站」浮出 */
   function start() {
     if (playing) return;
     playing = true;
@@ -157,19 +157,22 @@
     window.scrollTo(0, 0);
     overlay.hidden = false;
     lock(true);
-    overlay.classList.add("no-anim");
+    overlay.classList.add("no-anim", "is-pre");
     env.classList.add("no-anim");
-    overlay.classList.remove("is-leaving", "is-after", "is-opening");
+    overlay.classList.remove("is-leaving", "is-after", "is-after-fading", "is-reappear", "is-opening", "is-pre");
     resetEnv();
     env.classList.add("is-unsealed", "is-open", "is-rise", "is-unfold");
     overlay.classList.add("is-opening");
     void env.offsetWidth;
+    // 先挂上初始态 is-pre，再在下一拍去掉（上面为了一次性设好状态）
+    overlay.classList.add("is-pre");
 
     function run() {
       overlay.classList.remove("no-anim");
       env.classList.remove("no-anim");
       void env.offsetWidth;
       if (reduced) {
+        overlay.classList.remove("is-pre");
         resetEnv();
         overlay.classList.remove("is-opening");
         overlay.classList.add("is-after");
@@ -177,27 +180,38 @@
         try { afterTitle.focus({ preventScroll: true }); } catch (e) {}
         return;
       }
-      timers.push(setTimeout(function () { env.classList.remove("is-unfold"); }, 520));    // 信纸折回
-      timers.push(setTimeout(function () { env.classList.remove("is-rise"); }, 1260));      // 滑回信封
-      timers.push(setTimeout(function () { env.classList.remove("is-open"); }, 2000));      // 封盖合上
-      timers.push(setTimeout(function () { env.classList.remove("is-unsealed"); }, 2780));  // 封口贴贴回
+      setTimeout(function () { overlay.classList.remove("is-pre"); }, 30);              // 软入场 .66s
+      var T = 560;                                                                        // 入场后开始收信
+      timers.push(setTimeout(function () { env.classList.remove("is-unfold"); }, T));                 // 信纸折回 .9s
+      timers.push(setTimeout(function () { env.classList.remove("is-rise"); }, T + 980));            // 滑回信封 1.1s
+      timers.push(setTimeout(function () { env.classList.remove("is-open"); }, T + 980 + 1160));     // 封盖合上 1.0s
+      timers.push(setTimeout(function () {                                                           // 封口贴弹回
+        env.classList.remove("is-unsealed");
+        env.classList.add("is-seal-back");
+        timers.push(setTimeout(function () { env.classList.remove("is-seal-back"); }, 760));
+      }, T + 980 + 1160 + 1060));
       timers.push(setTimeout(function () {
         overlay.classList.remove("is-opening");
         overlay.classList.add("is-after");
         playing = false;
         try { afterTitle.focus({ preventScroll: true }); } catch (e) {}
-      }, 3420));
+      }, T + 980 + 1160 + 1060 + 900));
     }
-    setTimeout(run, 60);      // 等复位样式生效后再开动画（不用 rAF，后台标签页也稳）
+    setTimeout(run, 60);
   }
 
+  /* 收起「下一站」画面：柔和淡出再隐藏 */
   function closeOverlay() {
     clearT();
-    overlay.hidden = true;
-    overlay.classList.remove("is-after", "is-opening", "is-leaving", "no-anim");
-    resetEnv();
+    overlay.classList.add("is-leaving");
+    playing = true;
     lock(false);
-    playing = false;
+    timers.push(setTimeout(function () {
+      overlay.hidden = true;
+      overlay.classList.remove("is-after", "is-after-fading", "is-opening", "is-leaving", "is-pre", "no-anim");
+      resetEnv();
+      playing = false;
+    }, 470));
   }
 
   btn.addEventListener("click", start);

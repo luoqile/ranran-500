@@ -22,6 +22,8 @@
   var uMorph = 0, uFire = 0, uShift = 0, blowLerp = 0, blowTarget = 0;
   var camZ = 6.4, camZoom = 1, dragYaw = 0;
   var galleryZoom = 1, orbitOffset = 0;
+  // 文字放大（手势缩放对象是「500 / 天快乐」粒子字，而不是照片）
+  var textZoom = 1, textZoomT = 1, textFade = 1, textFadeT = 1, ringZoom = 1, ringZoomT = 1, textYaw = 0, zooming = false;
   var timers = [];
   var isMobile = window.innerWidth < 520;
   var REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -93,7 +95,7 @@
           '<button class="btn small" id="pxAgain" type="button">再吹一次</button>' +
           '<button class="btn ghost small" id="pxDone" type="button">收下蛋糕</button>' +
         '</div>' +
-        '<p class="px-gallery-tip">拖动转圈 · 双指放大「进入」照片，也可以直接点一张</p>' +
+        '<p class="px-gallery-tip">拖动旋转文字 · 双指把「500 天快乐」放大，就会自动进入照片（点照片也可以）</p>' +
       '</div>' +
       '<div class="px-lightbox" id="pxLightbox" hidden>' +
         '<div class="px-lightbox-box">' +
@@ -438,10 +440,10 @@
     geo.setAttribute("aDelay", new THREE.BufferAttribute(delay, 1));
 
     var mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uMorph: { value: 0 }, uFire: { value: 0 }, uShift: { value: 0 }, uSize: { value: isMobile ? 3.05 : 3.6 }, uPR: { value: 1 } },
+      uniforms: { uTime: { value: 0 }, uMorph: { value: 0 }, uFire: { value: 0 }, uShift: { value: 0 }, uSize: { value: isMobile ? 3.05 : 3.6 }, uPR: { value: 1 }, uFade: { value: 1 } },
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
       vertexShader: [
-        "uniform float uTime, uMorph, uFire, uShift, uSize, uPR;",
+        "uniform float uTime, uMorph, uFire, uShift, uSize, uPR, uFade;",
         "attribute vec3 aFrom, aTo, aFire, aColor, aColorTo, aColorFire; attribute float aSeed, aDelay;",
         "varying vec3 vC; varying float vA;",
         "void main(){",
@@ -470,7 +472,7 @@
         "  vC = aColor;",
         "  vC = mix(vC, aColorFire, inFire);",
         "  vC = mix(vC, aColorTo, m2);",
-        "  vA = smoothstep(0.0, 0.22, m1) * tw * (1.0 + inFire * 0.28);",
+        "  vA = smoothstep(0.0, 0.22, m1) * tw * (1.0 + inFire * 0.28) * uFade;",
         "}"
       ].join("\n"),
       fragmentShader: [
@@ -710,7 +712,7 @@
   }
 
   function showGallery() {
-    orbitShown = true; orbitT = Date.now(); photoMode = "orbit"; galleryZoom = 1;
+    orbitShown = true; orbitT = Date.now(); photoMode = "orbit"; ringZoom = 1; ringZoomT = 1;
     stage.classList.add("show-gallery");
   }
   function enterFinal() {
@@ -796,9 +798,10 @@
       }
       return;
     }
-    // orbit
+    // orbit：文字放大时照片环轻轻退后变淡；转场进入照片时再被「推近」放大
     var cx = W * 0.5, cy = H * 0.692, rx = W * 0.42, ry = Math.min(H * 0.1, 90);
-    var G = galleryZoom;
+    var G = ringZoom;
+    var ringOp = clamp(1.3 - (textZoom - 1) * 0.75 + (1 - textFade) * 0.9, 0.18, 1);
     for (i = 0; i < n; i++) {
       el = photoEls[i];
       var ageO = (Date.now() - orbitT) / 1000 - i * 0.05;
@@ -807,13 +810,33 @@
       var ang = (i / n) * Math.PI * 2 + t * 0.13 + orbitOffset;
       var depth = (Math.sin(ang) + 1) / 2;
       var px = cx + Math.cos(ang) * rx * G;
-      var py = cy + Math.sin(ang) * ry * G + Math.sin(t * 1.2 + i) * 4;
+      var py = cy + Math.sin(ang) * ry * G * 1.15 + Math.sin(t * 1.2 + i) * 4 - (G - 1) * H * 0.08;
       var sc3 = (0.74 + depth * 0.42) * (0.78 + 0.26 * G) * eScale;
       photoPos[i] = { x: px, y: py };
       el.style.transform = "translate(-50%,-50%) translate(" + px.toFixed(1) + "px," + py.toFixed(1) + "px) scale(" + sc3.toFixed(3) + ")";
-      el.style.opacity = (eop * (0.58 + depth * 0.42)).toFixed(2);
+      el.style.opacity = (eop * (0.58 + depth * 0.42) * ringOp).toFixed(2);
       el.style.zIndex = String(10 + Math.round(depth * 60));
     }
+  }
+
+  /* 文字被放大到阈值 → 自动转场进入照片：文字继续放大并淡出，照片环顺势推近，再弹出离画面中心最近的那张 */
+  function enterPhotos() {
+    if (phase !== "final" || zooming || lightboxOn) return;
+    zooming = true; phase = "zooming";
+    vibrate(20);
+    var W = stage.clientWidth, H = stage.clientHeight, best = 0, bd = 1e9;
+    for (var i = 0; i < photoPos.length; i++) {
+      var pp = photoPos[i]; if (!pp) continue;
+      var dd = Math.hypot(pp.x - W * 0.5, pp.y - H * 0.70);
+      if (dd < bd) { bd = dd; best = i; }
+    }
+    stage.classList.add("is-zooming");
+    textZoomT = 2.95; textFadeT = 0; ringZoomT = 2.1; textYaw = 0;
+    timers.push(setTimeout(function () {
+      openLightbox(best);
+      phase = "final"; zooming = false;
+      stage.classList.remove("is-zooming");
+    }, 700));
   }
 
   function openLightbox(i) {
@@ -825,7 +848,8 @@
   }
   function closeLightbox() {
     lightboxOn = false; lightboxIdx = -1; elLightbox.hidden = true;
-    galleryZoom = 1;
+    // 从照片退回：文字重新淡入、回到原大小，照片环复位（都是缓动，不硬切）
+    textZoomT = 1; textFadeT = 1; ringZoomT = 1; textYaw = 0;
   }
 
   /* ---------------- 麦克风吹气 ---------------- */
@@ -905,7 +929,7 @@
       if (pressing) cancelBlow();
       var ids = Object.keys(pointers), a = pointers[ids[0]], b = pointers[ids[1]];
       var mid = pMid(a, b);
-      pinch = { d0: Math.max(20, pDist(a, b)), zoom0: camZoom, g0: galleryZoom, off0: orbitOffset, midX: mid.x, midY: mid.y };
+      pinch = { d0: Math.max(20, pDist(a, b)), zoom0: camZoom, z0: textZoomT, midX: mid.x, midY: mid.y };
     }
     try { canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); } catch (err) {}
   }
@@ -922,18 +946,10 @@
       pinch.midX = mid.x; pinch.midY = mid.y;
       if (cakePhase()) {
         camZoom = clamp(pinch.zoom0 / ratio, 0.55, 1.7);
-      } else if (phase === "final") {
-        galleryZoom = clamp(pinch.g0 * ratio, 1, 2.7);
-        // 捏大到阈值：进入离双指中点最近的那张照片
-        if (galleryZoom >= 2.05) {
-          var best = -1, bd = 1e9;
-          for (var i = 0; i < photoPos.length; i++) {
-            var pp = photoPos[i]; if (!pp) continue;
-            var dd = Math.hypot(pp.x - mid.x, pp.y - mid.y);
-            if (dd < bd) { bd = dd; best = i; }
-          }
-          if (best >= 0) { vibrate(18); openLightbox(best); }
-        }
+      } else if (phase === "final" && !zooming && !lightboxOn) {
+        // 放大的对象是「500 / 天快乐」这行粒子字：捏合改变 textZoomT，实际缩放由 tick 里缓动跟上
+        textZoomT = clamp(pinch.z0 * ratio, 1, 2.4);
+        if (textZoomT >= 1.85) enterPhotos();
       }
       return;
     }
@@ -946,7 +962,7 @@
       }
       if (single.moved) {
         if (cakePhase()) dragYaw = clamp(dragYaw + dx * 0.006, -1.3, 1.3);
-        else if (phase === "final") orbitOffset += dx * 0.0052;
+        else if (phase === "final" && !zooming && !lightboxOn) textYaw = clamp(textYaw + dx * 0.0045, -0.62, 0.62);
       }
     }
   }
@@ -956,7 +972,11 @@
     pointerCount = Object.keys(pointers).length;
     try { canvas.releasePointerCapture && canvas.releasePointerCapture(e.pointerId); } catch (err) {}
     if (pointerCount < 2) {
-      if (pinch) { pinch = null; if (galleryZoom >= 2.05) galleryZoom = 1; }
+      if (pinch) {
+        pinch = null;
+        // 松手时还没到阈值：文字平滑缩回原大小
+        if (phase === "final" && !zooming && !lightboxOn && textZoomT < 1.85) textZoomT = 1;
+      }
     }
     if (single && single.id === e.pointerId) {
       cancelSingle();
@@ -973,9 +993,10 @@
     if (cakePhase()) {
       e.preventDefault();
       camZoom = clamp(camZoom * (1 + dy * 0.0012), 0.55, 1.7);
-    } else if (phase === "final") {
+    } else if (phase === "final" && !zooming && !lightboxOn) {
       e.preventDefault();
-      galleryZoom = clamp(galleryZoom * (1 - dy * 0.0012), 1, 2.7);
+      textZoomT = clamp(textZoomT * (1 - dy * 0.0012), 1, 2.4);
+      if (textZoomT >= 1.85) enterPhotos();
     }
   }
 
@@ -986,6 +1007,10 @@
     lastT = ts; timeT += dt;
 
     blowLerp += (blowTarget - blowLerp) * 0.14;
+    // 文字缩放 / 淡入淡出 / 照片环缩放 都用阻尼跟随，天然丝滑
+    textZoom += (textZoomT - textZoom) * 0.085;
+    textFade += (textFadeT - textFade) * 0.085;
+    ringZoom += (ringZoomT - ringZoom) * 0.075;
     if (glOk) {
       // 相机远近：蛋糕态拉远以完整入镜；烟花/文字态回到 6.4；camZoom 为手势缩放
       var targetZ = (cakePhase() || phase === "fire") ? cakeViewZ() : 6.4;
@@ -1016,7 +1041,18 @@
           f.glow.material.opacity = 0.55 * alive * gflick * (1 - blowLerp * 0.25) * smooth01(uMorph);
         }
       }
-      var yawTarget = (phase === "ignite" || phase === "ready" || phase === "out") ? Math.sin(timeT * 0.32) * 0.28 + dragYaw : 0;
+      var inText = (phase === "final" || phase === "zooming" || phase === "morph");
+      cakeMat.uniforms.uFade.value = textFade;
+      if (phase === "final" || phase === "zooming") {
+        // 以文字中心 (0, 0.64) 为轴放大，文字放大时照片环在背后自然退让
+        root3.scale.setScalar(textZoom);
+        root3.position.y = 0.64 * (1 - textZoom);
+      } else {
+        root3.scale.setScalar(1);
+        root3.position.y = 0;
+      }
+      var yawTarget = (phase === "ignite" || phase === "ready" || phase === "out") ? Math.sin(timeT * 0.32) * 0.28 + dragYaw
+        : (phase === "final" ? textYaw : 0);
       root3.rotation.y += (yawTarget - root3.rotation.y) * 0.06;
       renderer.render(scene, camera);
     }
@@ -1031,10 +1067,11 @@
   function resetAll() {
     clearT(); stopMic(); closeLightbox();
     blown = false; pressing = false; pointers = {}; pointerCount = 0; single = null; pinch = null; dragMoved = 0;
-    uMorph = 0; uFire = 0; uShift = 0; blowLerp = 0; blowTarget = 0; dragYaw = 0; timeT = 0; camZoom = 1; galleryZoom = 1; orbitOffset = 0; camZ = 6.4;
+    uMorph = 0; uFire = 0; uShift = 0; blowLerp = 0; blowTarget = 0; dragYaw = 0; timeT = 0; camZoom = 1; ringZoom = 1; ringZoomT = 1; orbitOffset = 0; camZ = 6.4;
+    textZoom = 1; textZoomT = 1; textFade = 1; textFadeT = 1; textYaw = 0; zooming = false;
     for (var i = 0; i < 5; i++) flameOut[i] = 0;
     photoMode = "off"; orbitShown = false; burstParams = []; photoPos = [];
-    stage.classList.remove("is-ready", "is-blowing", "candles-out", "is-final", "show-gallery", "show-float", "show-burst", "is-fire", "is-flash", "px-leaving", "is-fallback");
+    stage.classList.remove("is-ready", "is-blowing", "candles-out", "is-final", "show-gallery", "show-float", "show-burst", "is-fire", "is-flash", "is-zooming", "px-leaving", "is-fallback");
     stage.hidden = true;
     if (elSmoke) elSmoke.innerHTML = "";
     if (elPhotos) Array.prototype.forEach.call(elPhotos.children, function (el) { el.style.opacity = "0"; });
@@ -1044,7 +1081,8 @@
     if (glOk) {
       cakeMat.uniforms.uMorph.value = 0; cakeMat.uniforms.uFire.value = 0; cakeMat.uniforms.uShift.value = 0;
       for (var k = 0; k < flames.length; k++) { flames[k].mat.uniforms.uOut.value = 0; flames[k].mat.uniforms.uBlow.value = 0; if (flames[k].glow) flames[k].glow.visible = false; }
-      root3.rotation.y = 0;
+      root3.rotation.y = 0; root3.scale.setScalar(1); root3.position.y = 0;
+      cakeMat.uniforms.uFade.value = 1;
     }
   }
 

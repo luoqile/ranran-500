@@ -20,7 +20,7 @@
   var canMedia = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 
   // 不启用：让拆信脚本走原来的按钮模式（已看过 / 减少动画 / 不支持摄像头）
-  if (reduced || seen || !canMedia) {
+  if (reduced || seen || !canMedia || /[?&]replay=1/.test(location.search)) {
     window.BUG_GATE = { willShow: false };
     return;
   }
