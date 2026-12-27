@@ -25,6 +25,7 @@
   // 文字放大（手势缩放对象是「500 / 天快乐」粒子字，而不是照片）
   var textZoom = 1, textZoomT = 1, textFade = 1, textFadeT = 1, ringZoom = 1, ringZoomT = 1, textYaw = 0, zooming = false;
   var timers = [];
+  var closeTimer = 0, closing = false, lastAgainAt = 0;
   var isMobile = window.innerWidth < 520;
   var REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
@@ -127,7 +128,7 @@
     elBug.addEventListener("click", poke);
     elBug.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); poke(); } });
     elClose.addEventListener("click", close);
-    elAgain.addEventListener("click", function () { open(); });
+    elAgain.addEventListener("click", function () { var n = Date.now(); if (n - lastAgainAt < 900) return; lastAgainAt = n; open(true); });
     elDone.addEventListener("click", close);
     elMic.addEventListener("click", toggleMic);
     $("#pxLightboxClose").addEventListener("click", closeLightbox);
@@ -1062,9 +1063,10 @@
   function stopLoop() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
 
   /* ---------------- 打开 / 重置 / 关闭 ---------------- */
-  function clearT() { timers.forEach(clearTimeout); timers = []; if (bubbleTimer) { clearTimeout(bubbleTimer); bubbleTimer = 0; } if (pressTimer) { clearTimeout(pressTimer); pressTimer = 0; } }
+  function clearT() { timers.forEach(clearTimeout); timers = []; clearTimeout(closeTimer); closeTimer = 0; if (bubbleTimer) { clearTimeout(bubbleTimer); bubbleTimer = 0; } if (pressTimer) { clearTimeout(pressTimer); pressTimer = 0; } }
 
   function resetAll() {
+    closing = false;
     clearT(); stopMic(); closeLightbox();
     blown = false; pressing = false; pointers = {}; pointerCount = 0; single = null; pinch = null; dragMoved = 0;
     uMorph = 0; uFire = 0; uShift = 0; blowLerp = 0; blowTarget = 0; dragYaw = 0; timeT = 0; camZoom = 1; ringZoom = 1; ringZoomT = 1; orbitOffset = 0; camZ = 6.4;
@@ -1086,8 +1088,10 @@
     }
   }
 
-  function open() {
+  function open(force) {
+    if (force !== true && stage && !stage.hidden && !closing) return;   // 外部重复调用忽略；舞台内「再来一次」显式传 true
     if (!stage) build();
+    clearTimeout(closeTimer); closeTimer = 0; closing = false;
     photoEls = Array.prototype.slice.call(elPhotos.children);
     resetAll();
     stage.hidden = false;
@@ -1132,10 +1136,12 @@
   }
 
   function close() {
-    if (!stage || stage.hidden) return;
+    if (!stage || stage.hidden || closing) return;
+    closing = true;
     clearT(); stopMic(); stopLoop();
     stage.classList.add("px-leaving");
-    setTimeout(function () {
+    closeTimer = setTimeout(function () {
+      closeTimer = 0; closing = false;
       stage.hidden = true;
       stage.classList.remove("px-leaving");
       document.body.classList.remove("ck-lock");

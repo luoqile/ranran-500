@@ -219,9 +219,10 @@
     var p = getPoints(), cake = getCake();
     var slots = document.querySelectorAll(".reward-slot");
     Array.prototype.forEach.call(slots, function (slot) {
+      var state, html;
       if (cake) {
-        slot.setAttribute("data-state", "redeemed");
-        slot.innerHTML =
+        state = "redeemed";
+        html =
           '<div class="reward-box reward-done">' +
             '<span class="rc-cake">' + CAKE_SVG + '</span>' +
             '<span class="rc-txt"><b>500 天蛋糕</b><span>已兑换 · ' + esc(cake) + '<br>凭这张券，什么时候兑现都有效</span></span>' +
@@ -229,42 +230,63 @@
           '</div>' +
           '<div class="reward-more"><button class="btn ghost small" type="button" data-act="view-cake">端出蛋糕 · 吹蜡烛 →</button></div>';
       } else if (p >= THRESHOLD) {
-        slot.setAttribute("data-state", "ready");
-        slot.innerHTML =
+        state = "ready";
+        html =
           '<div class="reward-box reward-ready">' +
             '<b>积分集满啦：' + Math.min(p, 999) + ' / ' + THRESHOLD + '</b>' +
             '<span>小熊虫把 500 天蛋糕端上来了，点一下兑换。</span>' +
             '<button class="btn" type="button" data-act="redeem-cake">兑换 500 天蛋糕</button>' +
           '</div>';
       } else {
-        slot.setAttribute("data-state", "short");
-        slot.innerHTML =
+        state = "short";
+        html =
           '<div class="reward-box reward-short">' +
             '<b>蛋糕积分还不够：' + p + ' / ' + THRESHOLD + '</b>' +
             '<span>还差 ' + (THRESHOLD - p) + ' 分。去「游戏厅」玩小游戏就能集分。</span>' +
             '<a class="btn ghost small" href="games.html#game">去集分 →</a>' +
           '</div>';
       }
+      /* 幂等渲染：状态与内容没变就不重写 DOM，避免焦点丢失、动画被打断 */
+      var cached = htmlCache ? htmlCache.get(slot) : slot.getAttribute("data-rep");
+      if (slot.getAttribute("data-state") !== state || cached !== html) {
+        slot.setAttribute("data-state", state);
+        if (htmlCache) htmlCache.set(slot, html); else slot.setAttribute("data-rep", html);
+        slot.innerHTML = html;
+      }
     });
   }
 
+  var htmlCache = (typeof WeakMap !== "undefined") ? new WeakMap() : null;
+  var redeeming = false;
   function redeem() {
-    if (getCake() || getPoints() < THRESHOLD) return false;   // 条件不满足绝不兑换
-    var d = new Date();
-    var stamp = d.getFullYear() + "." + (d.getMonth() + 1) + "." + d.getDate();
-    try { localStorage.setItem(CAKE_KEY, stamp); } catch (e) {}
-    renderReward();
-    return true;
+    if (redeeming) return false;                              // 重入锁：同一帧内的连点只放行一次
+    redeeming = true;
+    try {
+      if (getCake() || getPoints() < THRESHOLD) return false;   // 条件不满足绝不兑换
+      var d = new Date();
+      var stamp = d.getFullYear() + "." + (d.getMonth() + 1) + "." + d.getDate();
+      try { localStorage.setItem(CAKE_KEY, stamp); } catch (e) {}
+      if (!getCake()) return false;                           // 存储不可用（如隐私模式配额满）时明确失败，不假装成功
+      renderReward();
+      return true;
+    } finally {
+      redeeming = false;
+    }
   }
 
+  var lastViewAt = 0;
   document.addEventListener("click", function (ev) {
     var view = ev.target.closest("[data-act='view-cake']");
     if (view) {
-      if (getCake()) { if (window.BugCake) window.BugCake.open(); }
+      var now = Date.now();
+      if (now - lastViewAt < 650) return;                     // 防连点：舞台正在打开时忽略重复触发
+      lastViewAt = now;
+      if (getCake() && window.BugCake) { try { window.BugCake.open(); } catch (e) {} }
       return;
     }
     var btn = ev.target.closest("[data-act='redeem-cake']");
-    if (!btn) return;
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
     if (redeem()) {
       var slot = btn.closest(".reward-slot");
       if (slot) {
@@ -275,8 +297,17 @@
       try { if (navigator.vibrate) navigator.vibrate([15, 40, 25]); } catch (e) {}
       // 兑换成功 → 端出 500 天蛋糕（渐显回弹 → 小熊虫端出来 → 摸它说话 → 吹蜡烛拼字）
       if (window.BugCake) setTimeout(function () { try { window.BugCake.open(); } catch (e) {} }, 480);
+    } else {
+      btn.disabled = false;      // 条件不满足或存储写入失败时恢复可点，避免按钮卡死
+      renderReward();
     }
   });
+
+  /* 其他标签页积分或兑换状态变化时同步刷新 */
+  window.addEventListener("storage", function (e) {
+    if (e.key === PTS_KEY || e.key === CAKE_KEY) renderReward();
+  });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) renderReward(); });
 
   window.BUG = window.BUG || {};
   window.BUG.reward = { threshold: THRESHOLD, points: getPoints, cake: getCake, render: renderReward, redeem: redeem };
