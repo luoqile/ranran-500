@@ -671,3 +671,83 @@ body.gate-lock{overflow:hidden}
   .gesture-dock{width:78px;bottom:96px}
 }
 .gate-skel{z-index:1}
+
+/* ==========================================================
+   点头拆信门（替代手势倒计时；不显示摄像头画面）
+   ========================================================== */
+#nodVideo{position:fixed;left:-9999px;top:-9999px;width:2px;height:2px;opacity:0;pointer-events:none}
+.nod-gate{
+  position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;
+  padding:14px 14px 22px;overflow:hidden;background-color:var(--cream);
+  background-image:radial-gradient(rgba(125,95,69,.18) 1.6px, transparent 1.8px);background-size:24px 24px;
+  transition:opacity .5s ease, transform .5s cubic-bezier(.3,.8,.3,1);
+}
+.nod-gate[hidden]{display:none}
+.nod-gate::before{content:"";position:absolute;inset:-20%;pointer-events:none;
+  background:radial-gradient(circle at 50% 38%, rgba(255,227,143,.65), rgba(255,227,143,0) 46%)}
+.nod-gate.is-leaving{opacity:0;transform:scale(1.03);pointer-events:none}
+.nod-top{position:relative;z-index:2;width:100%;max-width:560px;display:flex;justify-content:flex-end}
+.nod-skip{font:inherit;font-size:13px;font-weight:800;color:var(--cocoa);background:var(--paper);
+  border:2.5px solid var(--cocoa);border-radius:999px;padding:6px 14px;box-shadow:0 3px 0 var(--cocoa);cursor:pointer}
+.nod-stage{position:relative;z-index:2;flex:1;width:100%;max-width:520px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:16px;text-align:center}
+.nod-kicker{margin:0;font-size:14px;font-weight:800;letter-spacing:.16em;color:var(--cocoa-2)}
+.nod-mascot-wrap{position:relative;display:inline-block;margin:4px 0 2px}
+.nod-mascot{width:clamp(136px,40vw,176px);height:clamp(136px,40vw,176px);border-radius:40px;overflow:hidden;
+  border:3.5px solid var(--cocoa);background:#B08F78;box-shadow:0 7px 0 rgba(74,46,27,.26);
+  transform:rotate(-3deg);animation:nod-idle 3.2s ease-in-out infinite}
+.nod-mascot img{width:100%;height:100%;object-fit:cover;display:block}
+@keyframes nod-idle{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(-3deg) translateY(-7px)}}
+.nod-gate.is-ack .nod-mascot{animation:nod-ack .95s cubic-bezier(.3,.7,.4,1) 1}
+@keyframes nod-ack{
+  0%,100%{transform:rotate(-3deg) translateY(0) scaleY(1)}
+  16%{transform:rotate(-3deg) translateY(12px) scaleY(.94)}
+  34%{transform:rotate(-3deg) translateY(0) scaleY(1)}
+  52%{transform:rotate(-3deg) translateY(12px) scaleY(.94)}
+  70%{transform:rotate(-3deg) translateY(0) scaleY(1)}
+  84%{transform:rotate(-3deg) translateY(6px)}
+}
+.nod-arrow{position:absolute;right:-46px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;
+  gap:4px;align-items:center;font-weight:900;transition:opacity .3s ease}
+.nod-arrow i{font-style:normal;font-size:20px;line-height:1;display:block}
+.nod-arrow i:first-child{color:var(--crown);animation:arrow-b 1.5s ease-in-out infinite}
+.nod-arrow i:last-child{color:var(--cocoa);animation:arrow-a 1.5s ease-in-out infinite}
+@keyframes arrow-b{0%,100%{transform:translateY(0);opacity:.35}50%{transform:translateY(7px);opacity:1}}
+@keyframes arrow-a{0%,100%{transform:translateY(0);opacity:.9}50%{transform:translateY(-7px);opacity:.3}}
+.nod-gate.is-ack .nod-arrow{opacity:0}
+.nod-bubble{position:relative;margin-top:2px;max-width:340px;background:var(--paper);border:3px solid var(--cocoa);
+  border-radius:22px;box-shadow:0 5px 0 var(--cocoa);padding:12px 24px}
+.nod-bubble::before{content:"";position:absolute;left:50%;top:-12px;width:18px;height:18px;background:var(--paper);
+  border-left:3px solid var(--cocoa);border-top:3px solid var(--cocoa);transform:translateX(-50%) rotate(45deg)}
+.nod-bubble b{display:block;font-size:20px;font-weight:900;line-height:1.5;color:var(--cocoa)}
+.nod-bubble span{display:block;margin-top:2px;font-size:13.5px;font-weight:700;color:var(--cocoa-2)}
+.nod-actions{display:flex;justify-content:center}
+.nod-actions[hidden],.nod-primary[hidden]{display:none}
+.nod-priv{margin:0;font-size:11.5px;font-weight:600;color:var(--cocoa-2);opacity:.85}
+.nod-fallback{display:none;flex-direction:column;align-items:center;gap:12px;max-width:400px}
+.nod-gate.is-fallback .nod-kicker,.nod-gate.is-fallback .nod-mascot-wrap,
+.nod-gate.is-fallback .nod-bubble,.nod-gate.is-fallback .nod-priv,.nod-gate.is-fallback .nod-actions{display:none}
+.nod-gate.is-fallback .nod-fallback{display:flex}
+.nod-fallback .fb-bug{width:108px;height:108px;border-radius:28px;border:3px solid var(--cocoa);object-fit:cover;background:#B08F78;box-shadow:0 5px 0 rgba(74,46,27,.26)}
+.nod-fallback p{margin:0;font-size:16px;font-weight:800;line-height:1.8;color:var(--cocoa)}
+.nod-fallback .fb-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+
+/* 开信后右下角小提示（再点个头就合上） */
+.nod-dock{position:fixed;right:12px;bottom:96px;z-index:120;display:flex;align-items:center;gap:8px;
+  background:var(--paper);border:3px solid var(--cocoa);border-radius:20px;box-shadow:0 5px 0 var(--cocoa);
+  padding:7px 30px 7px 8px;animation:pop .4s cubic-bezier(.2,1.3,.4,1) 1}
+.nod-dock[hidden]{display:none}
+.nod-dock-bug{width:42px;height:42px;border-radius:12px;object-fit:cover;border:2.5px solid var(--cocoa);flex:none;background:#B08F78}
+.nod-dock-txt{display:flex;flex-direction:column;line-height:1.4;text-align:left}
+.nod-dock-txt b{font-size:14.5px;font-weight:900;white-space:nowrap}
+.nod-dock-txt span{font-size:11.5px;font-weight:700;color:var(--cocoa-2);white-space:nowrap}
+.nod-dock-close{position:absolute;top:-11px;right:-9px;width:28px;height:28px;border-radius:50%;background:var(--paper);
+  border:2.5px solid var(--cocoa);box-shadow:0 2px 0 var(--cocoa);font:inherit;font-weight:900;font-size:14px;line-height:1;color:var(--cocoa);cursor:pointer;padding:0}
+
+/* 拆信时陪在信封旁的小熊虫：也会跟着点头 */
+.envoy-bug{position:absolute;z-index:8;left:calc(50% - min(39vw,166px) - 26px);top:44%;width:clamp(60px,17vw,86px);height:auto;
+  border-radius:22px;border:3px solid var(--cocoa);background:#B08F78;box-shadow:0 4px 0 rgba(74,46,27,.3);
+  transform:rotate(-6deg);opacity:0;pointer-events:none;transition:opacity .4s ease}
+.envoy.is-opening .envoy-bug{opacity:1;animation:envoy-bug-nod 2s ease-in-out infinite}
+.envoy.is-after .envoy-bug{opacity:0;animation:none}
+@keyframes envoy-bug-nod{0%,100%{transform:rotate(-6deg) translateY(0)}22%{transform:rotate(-6deg) translateY(7px)}44%{transform:rotate(-6deg) translateY(0)}66%{transform:rotate(-6deg) translateY(7px)}88%{transform:rotate(-6deg) translateY(0)}}

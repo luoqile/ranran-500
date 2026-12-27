@@ -8,49 +8,51 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-page="home">
-<!-- ============ 手势倒计时门（仅封面页） ============ -->
-<div class="gesture-gate" id="gestureGate" role="dialog" aria-modal="true" aria-label="手势倒计时拆信" hidden>
-  <video class="gate-video" id="gateVideo" muted playsinline aria-hidden="true"></video>
-  <div class="gate-shade" aria-hidden="true"></div>
-  <canvas class="gate-skel" id="gateSkel" aria-hidden="true"></canvas>
-  <div class="gate-top">
-    <span class="gate-title">用手势拆信 · 3 · 2 · 1</span>
-    <button class="gate-skip" id="gateSkip" type="button">跳过，直接拆信</button>
+<!-- ============ 点头拆信门（仅封面页） ============ -->
+<div class="nod-gate" id="nodGate" role="dialog" aria-modal="true" aria-label="点头拆信" hidden>
+  <video id="nodVideo" muted playsinline aria-hidden="true"></video>
+  <div class="nod-top">
+    <button class="nod-skip" id="nodSkip" type="button">跳过，直接看信</button>
   </div>
-  <div class="gate-stage" id="gateStage">
-    <div class="gate-three" id="gateThree" aria-hidden="true"></div>
-    <div class="gate-digit-fallback" id="gateDigit" aria-hidden="true"></div>
-  </div>
-  <div class="gate-bottom">
-    <div class="gate-steps" id="gateSteps" aria-hidden="true"></div>
-    <div class="gate-bubble" id="gateBubble" aria-live="polite"></div>
-    <p class="gate-priv">画面只在这台设备上识别手势，不会上传或保存</p>
-    <div class="gate-fallback" id="gateFallback">
+  <div class="nod-stage">
+    <p class="nod-kicker">有一封信，等你拆</p>
+    <div class="nod-mascot-wrap">
+      <div class="nod-mascot" id="nodMascot">
+        <img src="mascot/bug-wave.webp" alt="小熊虫朝你挥手" width="600" height="614">
+      </div>
+      <span class="nod-arrow" id="nodArrow" aria-hidden="true"><i>▼</i><i>▲</i></span>
+    </div>
+    <div class="nod-bubble" id="nodBubble" aria-live="polite">
+      <b id="nodMain">正在叫醒摄像头…</b>
+      <span id="nodSub">稍等一下下</span>
+    </div>
+    <div class="nod-actions">
+      <button class="btn nod-primary" id="nodPrimary" type="button" hidden>直接拆信</button>
+    </div>
+    <p class="nod-priv">画面只在这台设备上识别，不会上传或保存</p>
+    <div class="nod-fallback" id="nodFallback">
       <img class="fb-bug" src="mascot/bug-peek.webp" alt="" width="300" height="300">
-      <p id="fbText"></p>
+      <p id="nodFbText"></p>
       <div class="fb-actions">
-        <button class="btn small" id="fbRetry" type="button">再试一次</button>
-        <button class="btn ghost" id="fbSkip" type="button">不用手势，直接拆信</button>
+        <button class="btn small" id="nodRetry" type="button">再试一次</button>
+        <button class="btn ghost" id="nodPrimary2" type="button" onclick="document.getElementById('nodSkip').click()">不用点头，直接拆信</button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- 开信后：右下角迷你手势窗，握拳合上 -->
-<div class="gesture-dock" id="gestureDock" hidden>
-  <button class="dock-close" id="dockClose" type="button" aria-label="收起摄像头，不再用手势合信">×</button>
-  <div class="dock-box">
-    <video id="dockVideo" muted playsinline aria-hidden="true"></video>
-    <canvas class="dock-skel" id="dockSkel" aria-hidden="true"></canvas>
-  </div>
-  <span class="dock-tip" id="dockTip">握拳合上</span>
+<!-- 开信后：右下角小提示，再点个头就合上信 -->
+<div class="nod-dock" id="nodDock" hidden>
+  <img class="nod-dock-bug" src="mascot/bug-peek.webp" alt="" width="300" height="300">
+  <div class="nod-dock-txt"><b>再点个头</b><span>小熊虫就把信合上</span></div>
+  <button class="nod-dock-close" id="nodDockClose" type="button" aria-label="收起，不用点头合信">×</button>
 </div>
-
 
 <!-- ============ 拆信开场（仅封面页） ============ -->
 <div class="envoy" id="envoy" role="dialog" aria-modal="true" aria-labelledby="envoyHint" hidden>
   <div class="envoy-stage" id="envoyStage">
     <p class="envoy-hint" id="envoyHint">有一封信，等你拆</p>
+    <img class="envoy-bug" src="mascot/bug-wave.webp" alt="" width="600" height="614">
     <div class="env-float">
       <div class="envelope" id="envelope" aria-hidden="true">
         <div class="env-back"></div>
@@ -229,10 +231,10 @@
     void env.offsetWidth;
     envoy.classList.add("is-opening");
     timers.push(setTimeout(function () { env.classList.add("is-sealing"); }, 30));
-    timers.push(setTimeout(function () { env.classList.add("is-open"); }, 330));
-    timers.push(setTimeout(function () { env.classList.add("is-rise"); }, 700));
-    timers.push(setTimeout(function () { env.classList.add("is-unfold"); }, 1320));
-    timers.push(setTimeout(finish, 2480));
+    timers.push(setTimeout(function () { env.classList.add("is-open"); }, 430));    // 封盖慢慢翻开
+    timers.push(setTimeout(function () { env.classList.add("is-rise"); }, 990));    // 信纸抽出来
+    timers.push(setTimeout(function () { env.classList.add("is-unfold"); }, 1760)); // 信纸展开
+    timers.push(setTimeout(finish, 3120));                                          // 收场
   }
 
   /* 回退模式（手势不可用 / 跳过后）：显示闭合信封 + 按钮拆信 */
