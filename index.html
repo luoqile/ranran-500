@@ -44,10 +44,11 @@
 </div>
 
 <!-- 开信后：右下角小提示，再点个头就合上信 -->
-<div class="nod-dock" id="nodDock" hidden>
+<div class="nod-dock" id="nodDock" role="status" aria-live="polite" hidden>
   <img class="nod-dock-bug" src="mascot/bug-peek.webp" alt="" width="300" height="300">
-  <div class="nod-dock-txt"><b>再点个头</b><span>小熊虫就把信合上</span></div>
-  <button class="nod-dock-close" id="nodDockClose" type="button" aria-label="收起，不用点头合信">×</button>
+  <div class="nod-dock-txt"><b id="nodDockTitle">看信吧，信已拆好</b><span id="nodDockSub">想合信：明显点一次头，或点右侧按钮</span></div>
+  <button class="nod-dock-fold" id="nodFoldBtn" type="button">合信</button>
+  <button class="nod-dock-close" id="nodDockClose" type="button" aria-label="关闭点头合信提示">×</button>
 </div>
 
 <!-- ============ 拆信开场（仅封面页） ============ -->

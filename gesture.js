@@ -38,18 +38,20 @@
 
   /* ---------------- 状态 ---------------- */
   var mode = "gate";                 // gate | opening | idle | dock | closing | closed
-  var stream = null, rafId = 0, lastSample = 0, acked = false, wantDock = false, bootTimer = 0;
+  var stream = null, rafId = 0, lastSample = 0, acked = false, wantDock = false, bootTimer = 0, adaptTimer = 0, adaptEndAt = 0;
   var W = 96, H = 72;
   var work = document.createElement("canvas"); work.width = W; work.height = H;
   var wctx = work.getContext("2d", { willReadFrequently: true });
   var prevProf = null, dyS = 0, downRun = 0, upRun = 0, armed = false, armedAt = 0;
   var nextNodAllowedAt = 0;
 
-  // 阈值（单位：72 行灰度图里的像素；1.7px ≈ 画面高度的 2.4%）
-  var DOWN_TH = 1.7;                 // 先向下累计这么多
-  var UP_TH = 1.1;                   // 再回正这么多
-  var MAX_SHIFT = 5;                 // 单帧最多估 5 像素位移
-  var COOLDOWN = 1300;               // 两次点头之间的冷却（毫秒）
+  /* 阈值（72 行灰度图的像素行；已做零均值抗亮度漂移处理）：
+     明显低头 3.0 行再回抬 2.0 行，且低头→回抬须在 1.15s 内完成，过滤慢速低头看信/微晃 */
+  var DOWN_TH = 3.0;
+  var UP_TH = 2.0;
+  var ARM_TIMEOUT = 1150;            // 蓄力低头到回抬完成的最长间隔
+  var MAX_SHIFT = 8;                 // 单帧最多估 8 像素位移（只有打满 >=8 的剧烈甩动/遮挡才不采信，快点头不误拒）
+  var COOLDOWN = 2400;               // 两次点头冷却 2.4s
 
   function setBubble(main, sub) {
     nodMain.textContent = main;
@@ -116,8 +118,14 @@
       if (v < mn) mn = v;
       if (v > mx) mx = v;
     }
-    // 画面太黑 / 太平（没有纹理）：不做位移估计
-    if (mx - mn < 6) { prevProf = prof; decay(); return; }
+    // 画面太黑 / 太平（没有纹理）或单帧突变（遮挡/晃动太猛）：不做位移估计，重置基线
+    if (mx - mn < 10) { prevProf = prof; decay(); return; }
+
+    // 零均值归一化：消除摄像头自动曝光/环境明暗变化带来的整列亮度平移（手机防误触关键）
+    var mean = 0;
+    for (var m = 0; m < rows; m++) mean += prof[m];
+    mean /= rows;
+    for (var z = 0; z < rows; z++) prof[z] -= mean;
 
     if (prevProf && prevProf.length === rows) {
       var bestS = 0, bestCost = Infinity, zeroCost = 0;
@@ -132,10 +140,11 @@
         if (c < bestCost) { bestCost = c; bestS = s; }
         if (s === 0) zeroCost = c;
       }
-      // 只有「确实比不动更像」时才认这个位移
-      if (zeroCost - bestCost > 1.2 && bestCost < 150) {
-        dyS = dyS * 0.45 + bestS * 0.55;      // 轻度平滑
-        feed(dyS, now);
+      var relGain = zeroCost > 1 ? (zeroCost - bestCost) / zeroCost : 0;
+      /* 采信条件：确实比不动好 35% 以上、绝对误差不超标、位移没打满搜索边界（排除猛晃/遮挡） */
+      if (zeroCost > 5 && relGain > 0.35 && bestCost < 70 && Math.abs(bestS) >= 1 && Math.abs(bestS) < MAX_SHIFT) {
+        dyS = dyS * 0.4 + bestS * 0.6;      // 平滑
+        feed(bestS, now);
       } else {
         decay();
       }
@@ -150,21 +159,30 @@
   }
 
   function feed(dy, now) {
-    if (now < nextNodAllowedAt) return;
-    if (dy > 0.4) {                            // 头在往下
-      downRun = Math.min(9, downRun + dy);
-      upRun = 0;
-    } else if (dy < -0.4) {                    // 头在往上回
-      upRun += -dy;
-      downRun = Math.max(0, downRun - 0.3);
+    if (now < nextNodAllowedAt) {
+      /* 冷却/适应期内清空累加量，防止冷却前的残余位移在解锁后「补刀」触发 */
+      downRun = 0; upRun = 0; armed = false;
+      return;
     }
-    if (!armed && downRun >= DOWN_TH) { armed = true; armedAt = now; upRun = 0; }
-    if (armed && upRun >= UP_TH) {             // 下去又回来 → 一次明显点头
+    if (dy > 0.6) {                            // 头在往下
+      downRun = Math.min(6, downRun + dy);
+      upRun = 0;
+    } else if (dy < -0.6) {                    // 头在往上回
+      upRun += -dy;
+      downRun = Math.max(0, downRun - 0.45);
+    }
+    if (!armed && downRun >= DOWN_TH) {
+      armed = true; armedAt = now; upRun = 0;
+      if (mode === "dock") setDockArmedUI(true);
+    }
+    if (armed && upRun >= UP_TH && (now - armedAt) <= ARM_TIMEOUT) {   // 快下快回 → 才算一次明显点头
       armed = false; downRun = 0; upRun = 0; dyS = 0;
       nextNodAllowedAt = now + COOLDOWN;
       onNod(now);
-    } else if (armed && now - armedAt > 1800) {
-      armed = false; downRun = 0; upRun = 0;
+    } else if (armed && now - armedAt > ARM_TIMEOUT) {
+      /* 低头停留过久（如在低头看信）→ 不算点头，释放蓄力 */
+      armed = false; downRun = 0; upRun = 0; dyS = 0;
+      if (mode === "dock") setDockArmedUI(false);
     }
   }
 
@@ -200,22 +218,65 @@
         setTimeout(function () { gate.classList.remove("is-ack"); }, 100);
       }, 2300);
     } else if (mode === "dock") {
-      wantDock = false;
-      mode = "closing";
-      nodDock.hidden = true;
-      vibrate([20, 40, 30]);
-      stopCamera();
-      if (window.bugEnv && window.bugEnv.closeByGesture) window.bugEnv.closeByGesture();
+      closeLetterAction();
     }
   }
 
-  /* 拆信完成后：显示右下角提示，再点个头就合上信 */
+  /* 手动合信按钮 / 明确点头共用的合信动作（幂等，防重复触发） */
+  function closeLetterAction() {
+    if (mode !== "dock") return;
+    wantDock = false;
+    mode = "closing";
+    clearInterval(adaptTimer); adaptTimer = 0;
+    nodDock.classList.remove("is-armed");
+    nodDock.hidden = true;
+    vibrate([20, 40, 30]);
+    stopCamera();
+    if (window.bugEnv && window.bugEnv.closeByGesture) window.bugEnv.closeByGesture();
+  }
+
+  var dockTitleEl = document.getElementById("nodDockTitle"), dockSubEl = document.getElementById("nodDockSub");
+  function setDockArmedUI(on) {
+    if (mode !== "dock") return;
+    nodDock.classList.toggle("is-armed", on);
+    if (dockTitleEl && dockSubEl) {
+      dockTitleEl.textContent = on ? "已低头，抬头回正就合信" : "想合信？明显点一次头";
+      dockSubEl.textContent = on ? "慢慢低头看信不会触发" : "或点右侧「合信」直接合上";
+    }
+  }
+  function paintAdaptCountdown() {
+    if (mode !== "dock") return;
+    var left = Math.max(0, adaptEndAt - performance.now());
+    if (dockTitleEl && dockSubEl) {
+      if (left > 0) {
+        dockTitleEl.textContent = "信拆好啦，慢慢看（" + Math.ceil(left / 1000) + "s）";
+        dockSubEl.textContent = "光线适应中，急合点右侧按钮";
+      } else {
+        setDockArmedUI(armed);
+      }
+    }
+  }
+
+  /* 拆信完成后：4.5s 适应保护期（给摄像头自动曝光稳定与调整手机姿势的时间），之后再启用严格点头合信 */
   function onOpened() {
     if (!wantDock || mode === "closed" || mode === "closing") return;
     mode = "dock";
     nodDock.hidden = false;
     resetNod();
-    nextNodAllowedAt = performance.now() + 1500;         // 刚拆完先别误触
+    adaptEndAt = performance.now() + 4500;
+    nextNodAllowedAt = adaptEndAt;
+    clearInterval(adaptTimer);
+    adaptTimer = setInterval(function () {
+      if (mode !== "dock") { clearInterval(adaptTimer); adaptTimer = 0; return; }
+      if (performance.now() >= adaptEndAt) {
+        clearInterval(adaptTimer); adaptTimer = 0;
+        nextNodAllowedAt = adaptEndAt;
+        downRun = 0; upRun = 0; armed = false;
+        prevProf = null;   // 重新开始积累干净基线
+      }
+      paintAdaptCountdown();
+    }, 200);
+    paintAdaptCountdown();
     if (stream) { if (!rafId) { lastSample = 0; rafId = requestAnimationFrame(frame); } return; }
     startCamera().then(function () {
       if (mode === "dock" && !rafId) { lastSample = 0; rafId = requestAnimationFrame(frame); }
@@ -225,6 +286,7 @@
   /* ---------------- 跳过 / 回退 ---------------- */
   function skipGate() {
     wantDock = false;
+    clearInterval(adaptTimer); adaptTimer = 0;
     if (gate.hidden) return;
     stopCamera();
     gate.classList.add("is-leaving");
@@ -263,8 +325,18 @@
   nodSkip.addEventListener("click", skipGate);
   nodPrimary.addEventListener("click", skipGate);
   nodRetry.addEventListener("click", boot);
-  nodDockClose.addEventListener("click", function () {
-    wantDock = false; nodDock.hidden = true; mode = "closed"; stopCamera();
+  var nodFoldBtn = document.getElementById("nodFoldBtn");
+  if (nodFoldBtn) nodFoldBtn.addEventListener("click", function (e) { e.stopPropagation(); closeLetterAction(); });
+  nodDock.addEventListener("click", function (e) {
+    if (e.target && e.target.closest && e.target.closest("#nodDockClose")) return;
+    closeLetterAction();
+  });
+  nodDockClose.addEventListener("click", function (e) {
+    e.stopPropagation();
+    /* × = 关闭点头合信：彻底停掉点头监听与摄像头，信保持打开让用户安心看 */
+    wantDock = false; clearInterval(adaptTimer); adaptTimer = 0;
+    nodDock.hidden = true; nodDock.classList.remove("is-armed");
+    mode = "idle"; stopCamera();
   });
 
   window.addEventListener("pagehide", function () { if (rafId) stopCamera(); });

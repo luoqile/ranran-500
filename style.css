@@ -1821,3 +1821,25 @@ body.gate-lock .topbar .music-btn,body.env-lock .topbar .music-btn{pointer-event
 
 /* 气泡自然两行排版，不拆单字、不遮上方粒子字 */
 .px-plush-ui .px-plush-bubble{bottom:76px;max-width:224px;min-width:150px;font-size:12px;text-wrap:wrap}
+
+/* ==========================================================
+   防误触点头合信条：横向贴纸卡（图标 + 状态文案 + 合信按钮 + 关闭提示）
+   ========================================================== */
+.nod-dock{left:12px;right:auto;bottom:88px;padding:8px 10px;gap:9px;border-radius:20px;border-width:2.5px;cursor:pointer;max-width:calc(100vw - 24px);animation:pop .35s cubic-bezier(.2,1.2,.4,1) 1}
+.nod-dock-txt{min-width:0;flex:1}
+.nod-dock-txt b,.nod-dock-txt span{white-space:normal}
+.nod-dock-txt b{font-size:13.5px;line-height:1.35}
+.nod-dock-txt span{font-size:11px;line-height:1.35;margin-top:2px}
+.nod-dock-fold{flex:none;font:inherit;font-size:12.5px;font-weight:900;color:var(--cocoa);background:var(--bug);
+  border:2.5px solid var(--cocoa);border-radius:12px;padding:6px 12px;box-shadow:0 3px 0 var(--cocoa);cursor:pointer;min-height:36px}
+.nod-dock-fold:active{transform:translateY(2px);box-shadow:0 1px 0 var(--cocoa)}
+.nod-dock-close{position:static;flex:none;width:26px;height:26px;border-radius:50%;font-size:13px;background:var(--paper)}
+.nod-dock.is-armed{border-color:var(--crown);background:#FFF3E8;box-shadow:0 5px 0 var(--crown)}
+.nod-dock.is-armed .nod-dock-txt b{color:#B24A37}
+@media (max-width:767px){
+  .nod-dock{left:12px;right:12px;max-width:none;bottom:calc(80px + env(safe-area-inset-bottom, 0px));justify-content:space-between}
+  .nod-dock-bug{width:38px;height:38px}
+}
+@media (min-width:768px){
+  .nod-dock{left:auto;right:24px;bottom:100px}
+}
