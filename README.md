@@ -1,5 +1,13 @@
 # 冉冉的 500 天 · 小熊虫纪念站
 
+## 线上地址（已部署 GitHub Pages）
+
+- 仓库：https://github.com/luoqile/ranran-500 （`main` 分支 / 根目录，已开启 GitHub Pages，含 `.nojekyll`）
+- 网站：https://luoqile.github.io/ranran-500/
+- 注意：个人免费版 GitHub Pages 要求仓库为 Public；仓库内容为纯静态文件，无后端。本机已配置 Git Credential Manager 凭据（推送若遇到 `github.com` 网络重置，可稍后再试或用 GitHub REST Git Data API）。
+
+
+
 一封给冉冉的 500 天纪念信：把一起走过的 9 站、12 张照片、500 天点阵、地图点亮、抽一站和八音盒配乐，装进一个**零依赖的纯静态网站**（原生 HTML / CSS / JS，无构建步骤、无后端），可以直接托管在 GitHub Pages 上。
 
 
