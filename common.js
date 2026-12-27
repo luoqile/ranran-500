@@ -32,6 +32,31 @@
     pad: pad, parseD: parseD, dayOf: dayOf, fmtDate: fmtDate, $: $, $$: $$
   };
 
+  /* 蛋糕舞台脚本按需加载（three.min.js 约 594KB + cake.js + plush.js，避免首屏白解析） */
+  var cakeLoading = false, cakeCbs = [];
+  function loadCake(cb) {
+    if (window.BugCake) { if (cb) cb(); return; }
+    if (cb) cakeCbs.push(cb);
+    if (cakeLoading) return;
+    cakeLoading = true;
+    var files = ["vendor/three.min.js", "cake.js", "plush.js"];
+    (function nextFile() {
+      if (!files.length) {
+        cakeLoading = false;
+        var fns = cakeCbs.slice(); cakeCbs = [];
+        fns.forEach(function (fn) { try { fn(); } catch (e) {} });
+        return;
+      }
+      var el = document.createElement("script");
+      el.src = files.shift();
+      el.async = false;
+      el.onload = nextFile;
+      el.onerror = nextFile;   // 单个文件网络失败不卡死队列，由调用方判空
+      document.head.appendChild(el);
+    })();
+  }
+  window.BUG.loadCake = loadCake;
+
   /* ---------- 共用文字占位 ---------- */
   $$("[data-day]").forEach(function (el) { el.textContent = todayDay; });
   $$("[data-total]").forEach(function (el) { el.textContent = TOTAL; });
@@ -184,7 +209,10 @@
     setInterval(function () { if (on && !audio.paused) savePos(); }, 2000);
 
     paint();
-    if (on) tryPlay();
+    /* 延迟到首屏 load 后再起播，避免 691KB MP3 抢占首屏网络与解码线程；用户首次点屏/按键仍会立即唤醒 */
+    function startLater() { setTimeout(function () { if (on && audio.paused) tryPlay(); }, 500); }
+    if (document.readyState === "complete") startLater();
+    else window.addEventListener("load", startLater);
   }
 })();
 
@@ -227,6 +255,7 @@
     Array.prototype.forEach.call(slots, function (slot) {
       var state, html;
       if (cake) {
+        scheduleCakePrefetch();
         state = "redeemed";
         html =
           '<div class="reward-box reward-done">' +
@@ -236,6 +265,7 @@
           '</div>' +
           '<div class="reward-more"><button class="btn ghost small" type="button" data-act="view-cake">端出蛋糕 · 吹蜡烛 →</button></div>';
       } else if (p >= THRESHOLD) {
+        scheduleCakePrefetch();
         state = "ready";
         html =
           '<div class="reward-box reward-ready">' +
@@ -262,6 +292,17 @@
     });
   }
 
+  var prefetchDone = false;
+  function scheduleCakePrefetch() {
+    if (prefetchDone) return;
+    prefetchDone = true;
+    setTimeout(runPrefetch, 1200);
+  }
+  function runPrefetch() {
+    if (prefetchDone && window.BugCake) return;
+    if (document.hidden) { setTimeout(runPrefetch, 2500); return; }
+    try { window.BUG.loadCake(function () {}); } catch (e) { prefetchDone = false; }
+  }
   var htmlCache = (typeof WeakMap !== "undefined") ? new WeakMap() : null;
   var redeeming = false;
   function redeem() {
@@ -280,6 +321,20 @@
     }
   }
 
+  var loadToast = null;
+  function showLoadToast(show) {
+    if (show) {
+      if (!loadToast) {
+        loadToast = document.createElement('div');
+        loadToast.className = 'cake-load-toast';
+        loadToast.textContent = '小熊虫正在端蛋糕过来…';
+        document.body.appendChild(loadToast);
+      }
+    } else if (loadToast && loadToast.parentNode) {
+      loadToast.parentNode.removeChild(loadToast);
+      loadToast = null;
+    }
+  }
   var lastViewAt = 0;
   document.addEventListener("click", function (ev) {
     var view = ev.target.closest("[data-act='view-cake']");
@@ -287,7 +342,16 @@
       var now = Date.now();
       if (now - lastViewAt < 650) return;                     // 防连点：舞台正在打开时忽略重复触发
       lastViewAt = now;
-      if (getCake() && window.BugCake) { try { window.BugCake.open(); } catch (e) {} }
+      if (!getCake()) return;
+      if (window.BugCake) { try { window.BugCake.open(); } catch (e) {} return; }
+      var oldTxt = view.textContent;
+      view.disabled = true; view.textContent = "端蛋糕中…";
+      showLoadToast(true);
+      window.BUG.loadCake(function () {
+        view.disabled = false; view.textContent = oldTxt;
+        showLoadToast(false);
+        if (window.BugCake) { try { window.BugCake.open(); } catch (e) {} }
+      });
       return;
     }
     var btn = ev.target.closest("[data-act='redeem-cake']");
@@ -302,7 +366,13 @@
       }
       try { if (navigator.vibrate) navigator.vibrate([15, 40, 25]); } catch (e) {}
       // 兑换成功 → 端出 500 天蛋糕（渐显回弹 → 小熊虫端出来 → 摸它说话 → 吹蜡烛拼字）
-      if (window.BugCake) setTimeout(function () { try { window.BugCake.open(); } catch (e) {} }, 480);
+      var tRedeem = Date.now();
+      if (!window.BugCake) showLoadToast(true);
+      window.BUG.loadCake(function () {
+        showLoadToast(false);
+        var wait = Math.max(0, 480 - (Date.now() - tRedeem));
+        setTimeout(function () { if (window.BugCake) { try { window.BugCake.open(); } catch (e) {} } }, wait);
+      });
     } else {
       btn.disabled = false;      // 条件不满足或存储写入失败时恢复可点，避免按钮卡死
       renderReward();

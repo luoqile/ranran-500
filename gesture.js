@@ -38,7 +38,7 @@
 
   /* ---------------- 状态 ---------------- */
   var mode = "gate";                 // gate | opening | idle | dock | closing | closed
-  var stream = null, rafId = 0, lastSample = 0, acked = false;
+  var stream = null, rafId = 0, lastSample = 0, acked = false, wantDock = false, bootTimer = 0;
   var W = 96, H = 72;
   var work = document.createElement("canvas"); work.width = W; work.height = H;
   var wctx = work.getContext("2d", { willReadFrequently: true });
@@ -64,7 +64,7 @@
   function startCamera() {
     return navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }
+      video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 } }
     }).then(function (s) {
       stream = s;
       video.srcObject = s;
@@ -181,6 +181,8 @@
   function onNod(now) {
     if (mode === "gate" && !acked) {
       acked = true;
+      wantDock = true;
+      stopCamera();   // 点头一成功立刻关掉摄像头硬件流，避免开信叠化/展开动画与摄像头抢 GPU
       gate.classList.add("is-ack");                      // 小熊虫也向你点头
       setBubble("好嘞！收到啦", "小熊虫慢慢帮你把信拆开～");
       vibrate([20, 40, 30]);
@@ -198,6 +200,7 @@
         setTimeout(function () { gate.classList.remove("is-ack"); }, 100);
       }, 2300);
     } else if (mode === "dock") {
+      wantDock = false;
       mode = "closing";
       nodDock.hidden = true;
       vibrate([20, 40, 30]);
@@ -208,16 +211,20 @@
 
   /* 拆信完成后：显示右下角提示，再点个头就合上信 */
   function onOpened() {
-    if (!stream) return;
+    if (!wantDock || mode === "closed" || mode === "closing") return;
     mode = "dock";
     nodDock.hidden = false;
     resetNod();
-    nextNodAllowedAt = performance.now() + 1400;         // 刚拆完先别误触
-    if (!rafId) { lastSample = 0; rafId = requestAnimationFrame(frame); }
+    nextNodAllowedAt = performance.now() + 1500;         // 刚拆完先别误触
+    if (stream) { if (!rafId) { lastSample = 0; rafId = requestAnimationFrame(frame); } return; }
+    startCamera().then(function () {
+      if (mode === "dock" && !rafId) { lastSample = 0; rafId = requestAnimationFrame(frame); }
+    }).catch(function () {});
   }
 
   /* ---------------- 跳过 / 回退 ---------------- */
   function skipGate() {
+    wantDock = false;
     if (gate.hidden) return;
     stopCamera();
     gate.classList.add("is-leaving");
@@ -239,19 +246,25 @@
     acked = false; mode = "gate";
     resetNod(); nextNodAllowedAt = 0;
     setBubble("正在叫醒摄像头…", "稍等一下下");
-    startCamera().then(function () {
-      if (mode === "gate" && !acked) setBubble("对着镜头，点个头", "小熊虫收到，就帮你把信打开");
-      if (!rafId) { lastSample = 0; rafId = requestAnimationFrame(frame); }
-    }).catch(function (err) {
-      showFallback(errText(err));
-    });
+    clearTimeout(bootTimer);
+    /* 先把点头指引画面画出来，再拉起摄像头硬件（避免首帧和权限框/ISP 初始化抢主线程） */
+    bootTimer = setTimeout(function () {
+      if (mode !== "gate") return;
+      startCamera().then(function () {
+        if (mode !== "gate") { stopCamera(); return; }
+        if (!acked) setBubble("对着镜头，点个头", "小熊虫收到，就帮你把信打开");
+        if (!rafId) { lastSample = 0; rafId = requestAnimationFrame(frame); }
+      }).catch(function (err) {
+        if (mode === "gate") showFallback(errText(err));
+      });
+    }, 200);
   }
 
   nodSkip.addEventListener("click", skipGate);
   nodPrimary.addEventListener("click", skipGate);
   nodRetry.addEventListener("click", boot);
   nodDockClose.addEventListener("click", function () {
-    nodDock.hidden = true; mode = "closed"; stopCamera();
+    wantDock = false; nodDock.hidden = true; mode = "closed"; stopCamera();
   });
 
   window.addEventListener("pagehide", function () { if (rafId) stopCamera(); });

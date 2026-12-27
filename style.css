@@ -1596,3 +1596,215 @@ body.gate-lock .topbar .music-btn,body.env-lock .topbar .music-btn{pointer-event
 .px-plush-bubble{bottom:73%;max-width:216px;min-width:140px;font-size:12px;line-height:1.45;padding:7px 10px}
 .px-plush-bubble{line-height:1.45}
 .px-plush-bubble.show{display:block}
+
+/* ==========================================================
+   手机性能优化：去掉 500 个格子的持续 filter 动画，改单图层 transform 扫光
+   （filter 动画在移动端每帧触发 500 次离屏绘制，换成 1 个纯合成层零重绘）
+   ========================================================== */
+.dot.past{animation:none;filter:none}
+.dot.grow-in{animation:dot-grow .55s cubic-bezier(.2,1.4,.4,1) var(--gd,0s) both}
+.matrix{position:relative}
+.matrix::after{content:"";position:absolute;left:0;top:0;bottom:0;width:24%;pointer-events:none;z-index:2;
+  background:linear-gradient(90deg, rgba(255,250,222,0) 0%, rgba(255,248,214,.52) 50%, rgba(255,250,222,0) 100%);
+  border-radius:8px;transform:translateX(-110%);animation:matrix-sweep 7s linear infinite}
+@keyframes matrix-sweep{0%{transform:translateX(-110%)}100%{transform:translateX(530%)}}
+@media (prefers-reduced-motion: reduce){.matrix::after{animation:none !important;opacity:0}}
+
+/* ==========================================================
+   稳定性与手机兼容修复：
+   1) 「秦皇岛」字色：去掉移动端 WebKit 不支持 paint-order 导致 8px 白描边盖死字色的写法，
+      改用全站统一的深棕字 + 奶油黄荧光笔底色（无 filter、无大描边，所有内核一致）
+   2) 场景内嵌小熊虫的悬浮 UI 层（跟随 3D 投影位置平移，不接收指针、不占第二块 canvas）
+   ========================================================== */
+.envoy-after .after-title em{
+  color:var(--cocoa);font-style:normal;font-size:1.02em;margin-left:6px;padding:0 6px;border-radius:8px;
+  background:linear-gradient(transparent 58%, var(--bug) 58%);
+  -webkit-text-stroke:0;filter:none;text-shadow:none;
+}
+.px-plush-ui{position:absolute;left:0;top:0;width:0;height:0;z-index:14;pointer-events:none;will-change:transform}
+.px-plush-ui[hidden]{display:none}
+.px-plush-ui .px-plush-bubble{
+  position:absolute;left:0;bottom:96px;margin:0;min-width:136px;max-width:212px;padding:7px 10px;
+  background:var(--paper);color:var(--cocoa);border:2.5px solid var(--cocoa);border-radius:14px;
+  box-shadow:0 4px 0 rgba(0,0,0,.35);font-size:12px;font-weight:800;line-height:1.45;text-align:center;
+  opacity:0;transform:translateX(-50%) translateY(8px) scale(.9);transform-origin:50% 100%;pointer-events:none;
+  transition:opacity .22s ease, transform .28s cubic-bezier(.2,1.35,.4,1);text-wrap:balance;
+}
+.px-plush-ui .px-plush-bubble.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+.px-plush-ui .px-plush-bubble::after{left:50%;bottom:-9px;margin-left:-7px;width:13px;height:13px}
+.px-plush-ui .px-plush-bubble.align-l{left:-6px;transform:translateY(8px) scale(.9);transform-origin:0 100%}
+.px-plush-ui .px-plush-bubble.align-l.show{transform:translateY(0) scale(1)}
+.px-plush-ui .px-plush-bubble.align-r{left:auto;right:-6px;transform:translateY(8px) scale(.9);transform-origin:100% 100%}
+.px-plush-ui .px-plush-bubble.align-r.show{transform:translateY(0) scale(1)}
+.px-plush-ui .px-plush-charge{
+  position:absolute;left:-73px;top:66px;width:146px;height:14px;margin:0;transform:none;
+  background:var(--paper);border:2.5px solid var(--cocoa);border-radius:999px;box-shadow:0 3px 0 rgba(0,0,0,.35);
+  overflow:hidden;pointer-events:none;z-index:3;
+}
+.px-plush-ui .px-plush-charge i{display:block;height:100%;width:0;background:linear-gradient(90deg,#FFD24A,#F26B4E)}
+.cake-load-toast{
+  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:390;
+  background:var(--paper);color:var(--cocoa);border:3px solid var(--cocoa);border-radius:18px;
+  box-shadow:0 5px 0 var(--cocoa);padding:14px 22px;font-size:15px;font-weight:900;
+  animation:after-in-soft .3s cubic-bezier(.2,1.2,.35,1);
+}
+
+/* ==========================================================
+   双端独立排版体系（Mobile < 768px / Desktop ≥ 768px）
+   - 手机端：单手触控优先、7 键均分不挤压、安全区适配、游戏 tab 2×2 贴纸、大按钮防误触
+   - 桌面端：960px 宽屏画布、居中悬浮宽 Dock、路页双列拍立得墙、点阵大字宽版 + 事件双列、
+     游戏厅「左计分切换台 + 右游戏区」工作台布局、谜题双列、地图与抽一站更舒展
+   ========================================================== */
+
+/* ---------------- 手机端（≤ 767px） ---------------- */
+@media (max-width: 767px){
+  main{max-width:none;padding:0 15px calc(120px + env(safe-area-inset-bottom, 0px))}
+  .topbar{padding-top:calc(8px + env(safe-area-inset-top, 0px));padding-left:14px;padding-right:14px}
+  /* 7 键菜单：左右留边、均分宽度，不再因固定 padding 挤出屏幕 */
+  .tabbar{left:10px;right:10px;width:auto;transform:none;bottom:calc(10px + env(safe-area-inset-bottom, 0px));
+    padding:5px 5px;gap:2px;justify-content:space-between}
+  .tabbar a{flex:1 1 0;min-width:0;text-align:center;padding:8px 2px;font-size:12.5px;min-height:36px;display:flex;align-items:center;justify-content:center}
+  .pager a{padding:8px 13px;font-size:13.5px}
+  .pager{gap:10px}
+  .btn{min-height:44px}
+  .btn.small{min-height:38px}
+  /* 封面与信纸 */
+  .hero{padding:22px 0 8px}
+  .letter-card p{font-size:16.5px;line-height:1.95}
+  .closing-card{padding:24px 18px 28px}
+  .closing-card h2{font-size:28px}
+  .closing-card p{font-size:16.5px;line-height:1.9}
+  .closing-card .quote{padding-right:64px;font-size:13px;margin-top:16px}
+  .stamp{right:16px;bottom:20px;width:58px;height:58px;font-size:10px}
+  /* 日子点阵图例与统计行 */
+  .count-line{font-size:15px}
+  .legend{gap:6px 12px;font-size:12px}
+  .days .card{padding:18px 14px}
+  /* 游戏厅：2×2 大贴纸 tab，选项更宽更好点 */
+  .game-card{padding:16px 14px}
+  .game-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .g-tab{padding:9px 8px;font-size:14px;text-align:center;display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px}
+  .g-opt{min-height:48px}
+  .riddle-opts{grid-template-columns:1fr}
+  .whack-top{gap:8px}
+  .whack-top .btn{margin-left:0;width:100%}
+  .whack-board{gap:8px}
+  .puzzle-top .btn{padding:7px 10px;font-size:12.5px}
+  .puzzle-top .btn:last-child{margin-left:0}
+  .puzzle-top{justify-content:space-between}
+  /* 抽一站主按钮手机通栏 */
+  .draw-card .btn{width:100%}
+  /* 地图卡内边距 */
+  .map-card{padding:16px 12px}
+  /* 开场遮罩音乐提示避开底部圆角 */
+  .envoy-music{bottom:calc(20px + env(safe-area-inset-bottom, 0px));font-size:11.5px}
+}
+/* 超窄手机（≤ 360px）与矮屏手机 */
+@media (max-width: 360px){
+  main{padding-left:12px;padding-right:12px}
+  .tabbar a{font-size:11.5px;padding:8px 1px}
+  .sec-title{font-size:28px}
+  .g-tab{font-size:13px;padding:8px 4px}
+  .pager a{font-size:12.5px;padding:7px 10px}
+}
+@media (max-height: 700px) and (max-width: 767px){
+  .nod-mascot{width:112px;height:112px}
+  .nod-stage{gap:10px}
+  .nod-bubble{padding:8px 12px}
+  .nod-bubble b{font-size:17px}
+  .envoy-bug{width:64px;height:auto}
+  .envoy-hint{margin-bottom:14px;font-size:13.5px}
+}
+
+/* ---------------- 桌面端（≥ 768px） ---------------- */
+@media (min-width: 768px){
+  main{max-width:960px;padding:0 32px 112px}
+  .topbar{padding:10px 32px}
+  .topbar .daybar{max-width:920px;margin:0 auto}
+  /* 底部悬浮宽 Dock */
+  .tabbar{left:50%;bottom:20px;width:auto;max-width:92vw;transform:translateX(-50%);
+    padding:8px 12px;gap:6px;border-radius:999px;border-width:3px}
+  .tabbar a{font-size:14px;padding:9px 18px}
+  .sec-title{font-size:42px}
+  .sec-sub{font-size:15.5px}
+  .card{padding:26px 28px}
+  /* 封面 */
+  body[data-page="home"] main{max-width:860px}
+  .hero{padding:44px 0 16px}
+  .hero-bug{width:220px}
+  .sticker .l1{font-size:46px}
+  .sticker .l2{font-size:96px}
+  .letter-card p{font-size:19px;line-height:2.05}
+  /* 日子：宽版大圆豆矩阵 + 事件双列 */
+  .days .card{padding:26px 30px}
+  .days .matrix{column-gap:4px;row-gap:8px;margin:22px 0 14px}
+  .days .dot{max-width:12px}
+  .days .legend{font-size:13.5px;gap:10px 22px;margin-bottom:22px}
+  .days .timeline{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;margin:0;padding:0}
+  .days .timeline .event{margin:0}
+  /* 地图：更宽画布 */
+  .map-card{padding:26px 30px}
+  .map-legend{gap:10px}
+  .map-foot{font-size:12px}
+  /* 路：双列拍立得卡片墙（单图大、双图并排错落） */
+  .road{max-width:none}
+  #stations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 28px;align-items:start}
+  .station{margin:0}
+  .station .card{padding:22px 22px 20px}
+  .station .photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:14px;align-items:start;margin-bottom:18px}
+  .station .photos .polaroid{transform:rotate(0)}
+  .station .photos .polaroid:nth-child(odd){transform:rotate(-1.2deg)}
+  .station .photos .polaroid:nth-child(even){transform:rotate(1.2deg)}
+  .st-name{font-size:24px}
+  /* 游戏厅：左 sticky 计分与切换台 + 右游戏工作区 */
+  section.game{display:grid;grid-template-columns:286px minmax(0,1fr);gap:24px;align-items:start}
+  section.game > .page-kicker,section.game > .sec-title,section.game > .sec-sub,section.game > .game-rules{grid-column:1 / -1}
+  section.game > .sec-sub{margin-bottom:-8px}
+  section.game > .game-rules{margin-top:4px}
+  .game-hall{grid-column:1;grid-row:2;margin:0;position:sticky;top:84px}
+  .game-tabs{flex-direction:column;gap:9px}
+  .g-tab{width:100%;justify-content:space-between;padding:11px 14px;font-size:14.5px}
+  .game-panel{grid-column:2;grid-row:2;margin:0;max-width:none}
+  .game-photo img{aspect-ratio:4/3;max-height:400px}
+  .game-options{gap:12px}
+  .g-opt{padding:13px 10px;font-size:16px}
+  .riddle-opts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .riddle-opts .g-opt{font-size:14.5px;padding:13px 12px}
+  .whack-board{max-width:480px;margin:0 auto}
+  .whack-top{max-width:480px;margin-left:auto;margin-right:auto}
+  .puzzle-top,.puzzle-wrap,.game-panel[data-panel="puzzle"] .game-feedback{max-width:500px;margin-left:auto;margin-right:auto}
+  .puzzle-top .btn:last-child{margin-left:auto}
+  /* 抽一站与收信 */
+  .draw{max-width:700px;margin:0 auto}
+  .draw-card{padding:34px 36px 30px}
+  .result .r-photo{aspect-ratio:4/3;max-height:340px}
+  .closing{max-width:740px;margin:0 auto}
+  .closing-card{padding:36px 40px 32px}
+  .closing-card h2{font-size:38px}
+  .closing-card p{font-size:19px}
+}
+@media (min-width: 768px) and (max-width: 1023px){
+  main{padding:0 24px 112px}
+  section.game{grid-template-columns:250px minmax(0,1fr);gap:18px}
+  #stations{gap:26px 20px}
+}
+
+/* 照片轨道在透明画布后方绕玩偶旋转：画布 z-index:2 在上，照片层 z-index:1 在下 */
+.px-canvas{z-index:2}
+.px-photos{z-index:1}
+.px-vignette{z-index:3}
+.px-head{z-index:5}
+.px-plush-ui .px-plush-bubble{bottom:88px}
+.px-plush-ui .px-plush-charge{top:52px;left:-66px;width:132px;height:13px}
+
+.game-panel,.game-hall,#stations .station{min-width:0}
+
+/* 修正游戏厅桌面网格行号显式声明（避免 auto-row 与 definite-row 混排把标题挤到面板下方） */
+@media (min-width: 768px){
+  section.game > .page-kicker{grid-row:1;grid-column:1 / -1}
+  section.game > .sec-title{grid-row:2;grid-column:1 / -1}
+  section.game > .sec-sub{grid-row:3;grid-column:1 / -1;margin-bottom:2px}
+  .game-hall{grid-row:4;grid-column:1}
+  .game-panel{grid-row:4;grid-column:2}
+  section.game > .game-rules{grid-row:5;grid-column:1 / -1;margin-top:0}
+}

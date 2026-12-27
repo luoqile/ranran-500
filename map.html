@@ -184,7 +184,7 @@
       sheetBody.innerHTML = g.visits.map(function (st) {
         var d = B.dayOf(st.date);
         return '<a class="visit" href="road.html#st-' + st.id + '">' +
-          '<img src="' + st.photos[0] + '" alt="" loading="lazy">' +
+          '<img src="' + st.photos[0] + '" alt="" loading="lazy" decoding="async">' +
           '<span class="visit-main"><b>' + g.name + (st.sub ? ' · ' + st.sub : '') + '</b>' +
           '<span>' + B.fmtDate(st.date) + ' · 第 ' + d + ' 天</span></span>' +
           '<span class="visit-go">去看 →</span>' +

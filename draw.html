@@ -20,7 +20,7 @@
   <section class="draw" id="draw" aria-label="抽一站 回到那天">
     <p class="page-kicker">06 · 抽一站</p>
     <div class="card draw-card reveal">
-      <img class="draw-bug" src="mascot/bug-wave.webp" alt="" width="600" height="614" loading="lazy">
+      <img class="draw-bug" src="mascot/bug-wave.webp" alt="" width="600" height="614" loading="lazy" decoding="async">
       <h3>小熊虫帮你翻车票</h3>
       <p class="sub">抽到哪一站，就回到哪一天。</p>
       <button class="btn" id="btnDraw" type="button">抽一站，回到那天</button>
@@ -66,7 +66,7 @@
   function renderResult(st, animate) {
     var n = B.dayOf(st.date);
     resultEl.innerHTML =
-      '<img class="r-photo" src="' + st.photos[0] + '" alt="' + st.name + ' 的照片">' +
+      '<img class="r-photo" src="' + st.photos[0] + '" alt="' + st.name + ' 的照片" decoding="async">' +
       '<div class="r-head"><h4>' + st.name + (st.sub ? ' · ' + st.sub : '') + '</h4><span class="r-date">' + B.fmtDate(st.date) + '</span></div>' +
       '<div style="margin-top:6px"><span class="chip">第 ' + n + ' 天</span></div>' +
       '<p class="r-cap">' + st.caption + '</p>' +

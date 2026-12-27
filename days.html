@@ -84,12 +84,6 @@
     return B.dayOf(s);
   }
 
-  function flowDelaySec(idx) {
-    /* 已过格子的柔光流动相位：按格子顺序排波，并用当前系统时间的秒数对齐起始相位 */
-    var sec = Date.now() / 1000;
-    return "-" + (((sec % 8) + (idx - 1) * 0.045) % 8).toFixed(2) + "s";
-  }
-
   function applyState(animateChange) {
     var raw = rawDayNow();
     var changedDay = (raw !== lastRaw);
@@ -116,16 +110,7 @@
           (function (node) { setTimeout(function () { node.classList.remove("just-lit"); }, 700); })(el);
         }
       }
-      if (idx <= passedCount) {
-        /* 柔光相位随当前系统时间对齐（仅首次或跨天变化时写入，避免动画跳动） */
-        if (firstPlay || changedDay || overflow !== (el.getAttribute("data-ov") === "1")) {
-          el.style.setProperty("--fd", flowDelaySec(idx));
-        }
-        el.setAttribute("data-ov", overflow ? "1" : "0");
-      } else {
-        if (el.style.getPropertyValue("--fd")) el.style.removeProperty("--fd");
-        el.removeAttribute("data-ov");
-      }
+
       /* 入场逐格点亮生长（只第一次播放）：从第 1 格一路长到「今天」 */
       if (firstPlay && !reduceMotion) {
         el.classList.add("grow-in");
