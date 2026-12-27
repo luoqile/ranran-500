@@ -912,3 +912,63 @@ body.ck-lock{overflow:hidden}
 .reward-more{margin-top:8px;display:flex;justify-content:center}
 .cake-stage.mosaic-on .ck-hint{opacity:0;pointer-events:none}
 .ck-hint{transition:opacity .4s ease}
+
+/* ==========================================================
+   记忆游戏厅（4 个小游戏）
+   ========================================================== */
+.game-hall{padding:16px 16px 16px;margin-bottom:14px}
+.game-hall .game-top{margin-bottom:8px}
+.game-hall .game-done{margin:2px 0 12px}
+.game-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.g-tab{font-family:inherit;font-size:13.5px;font-weight:800;color:var(--cocoa);background:var(--paper);
+  border:2.5px solid var(--cocoa);border-radius:999px;padding:6px 12px;box-shadow:0 3px 0 var(--cocoa);
+  cursor:pointer;line-height:1.5;display:inline-flex;align-items:center;gap:4px;-webkit-tap-highlight-color:transparent}
+.g-tab i{font-style:normal;font-size:11px;font-weight:900;background:var(--bug-hi);border-radius:999px;padding:0 6px;color:var(--cocoa)}
+.g-tab.is-on{background:var(--bug)}
+.g-tab.is-on i{background:var(--paper)}
+.game-panel{margin-top:12px}
+.game-panel[hidden]{display:none !important}
+.panel-title{margin:0 0 12px;font-size:18px;font-weight:900;line-height:1.4}
+.panel-title span{display:block;margin-top:2px;font-size:12.5px;font-weight:700;color:var(--cocoa-2)}
+
+/* 猜谜题 */
+.riddle-box{position:relative;background:var(--bug-hi);border:2.5px solid var(--cocoa);border-radius:16px;padding:12px 14px 15px;margin-bottom:12px}
+.riddle-no{display:inline-block;font-size:12px;font-weight:900;background:var(--paper);border:2px solid var(--cocoa);border-radius:999px;padding:0 10px;line-height:1.8;margin-bottom:8px}
+.riddle-q{margin:0;font-size:15.5px;font-weight:800;line-height:1.9}
+.riddle-opts{grid-template-columns:1fr}
+.riddle-opts .g-opt{text-align:left;padding:11px 14px;font-size:15px}
+
+/* 小熊虫捉迷藏 */
+.whack-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.game-pill.ghost{background:var(--paper)}
+.whack-top .btn{margin-left:auto}
+.whack-board{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.wk-tile{position:relative;aspect-ratio:1/1;padding:0;border:2.5px solid var(--cocoa);border-radius:14px;
+  background-size:cover;background-position:center;background-color:#F6E7C4;cursor:pointer;
+  box-shadow:0 4px 0 var(--cocoa);-webkit-tap-highlight-color:transparent;overflow:visible}
+.wk-tile:active{transform:translateY(2px);box-shadow:0 2px 0 var(--cocoa)}
+.wk-tile::after{content:"";position:absolute;inset:-1px;border-radius:12px;background:rgba(74,46,27,.22);transition:background .2s ease}
+.wk-tile.is-up::after{background:rgba(74,46,27,.04)}
+.wk-bug{position:absolute;left:50%;bottom:7%;width:64%;z-index:2;transform:translate(-50%,125%) scale(.72);opacity:0;
+  transition:transform .22s cubic-bezier(.2,1.5,.4,1), opacity .16s ease;pointer-events:none;
+  border-radius:14px;overflow:hidden;border:2.5px solid var(--cocoa);box-shadow:0 3px 0 rgba(0,0,0,.28);background:#F4A8A0}
+.wk-bug img{display:block;width:100%;height:auto}
+.wk-tile.is-up .wk-bug{transform:translate(-50%,0) scale(1);opacity:1}
+.wk-tile.is-hit::after{background:rgba(255,210,74,.55)}
+.wk-tile.shake{animation:wk-shake .3s ease}
+@keyframes wk-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.wk-plus{position:absolute;left:50%;top:26%;transform:translateX(-50%);z-index:4;font-size:18px;font-weight:900;color:var(--crown);text-shadow:0 2px 0 #fff;pointer-events:none;animation:wk-plus .6s ease-out forwards}
+@keyframes wk-plus{0%{opacity:0;transform:translate(-50%,8px) scale(.8)}30%{opacity:1;transform:translate(-50%,-4px) scale(1.1)}100%{opacity:0;transform:translate(-50%,-26px) scale(1)}}
+
+/* 照片拼图 */
+.puzzle-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.puzzle-top .btn:last-child{margin-left:auto}
+.puzzle-wrap{position:relative}
+.puzzle-board{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--cocoa);
+  border:3px solid var(--cocoa);border-radius:16px;overflow:hidden;box-shadow:0 5px 0 var(--cocoa)}
+.pz-tile{aspect-ratio:1/1;border:0;padding:0;margin:0;background-color:#F6E7C4;background-size:300% 300%;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
+.pz-tile.is-sel{box-shadow:inset 0 0 0 4px var(--bug)}
+.pz-tile:focus-visible{box-shadow:inset 0 0 0 3px var(--crown)}
+.puzzle-peek{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:16px;border:3px solid var(--cocoa);z-index:5;pointer-events:none}
+.puzzle-peek[hidden]{display:none}
