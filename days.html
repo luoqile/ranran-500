@@ -24,6 +24,7 @@
 
     <div class="card reveal">
       <p class="count-line">已经记下 <b id="recCount">10</b> 个日子 ｜ 一格一天，走满 500 格</p>
+      <p class="past500-note" id="past500Note" hidden>500 天已经走满啦，欢迎来看我们在一起的前五百天。</p>
       <div class="matrix" id="matrix" role="img" aria-label=""></div>
       <div class="legend" aria-hidden="true">
         <span><i class="lg-dot"></i>过掉的日子</span>
@@ -55,7 +56,7 @@
 <script src="common.js"></script>
 <script>
 (function () {
-  var B = window.BUG, D = B.D, TOTAL = B.TOTAL, todayDay = B.todayDay;
+  var B = window.BUG, D = B.D, TOTAL = B.TOTAL;
 
   // 记录日集合
   var rec = {};
@@ -63,21 +64,92 @@
   var recCount = Object.keys(rec).length;
   document.getElementById("recCount").textContent = recCount;
 
-  // 500 格点阵
   var matrix = document.getElementById("matrix");
-  var html = "";
-  for (var i = 1; i <= TOTAL; i++) {
-    var cls = "dot";
-    if (i < todayDay) cls += " past";
-    if (i === todayDay) cls += " past today";
-    if (rec[i]) cls += " rec";
-    html += '<span class="' + cls + '"></span>';
-  }
-  matrix.innerHTML = html;
-  matrix.setAttribute("aria-label",
-    "500 天点阵：已过 " + todayDay + " 天，今天在第 " + todayDay + " 格；共有 " + recCount + " 个记录日，带小芽标出。");
+  var note = document.getElementById("past500Note");
+  var reduceMotion = !!B.reduceMotion;
+  var dots = [], lastRaw = null, initPlayed = false;
 
-  // 时间线
+  // 一次性生成 500 个格子节点，之后只改变化的那几格（不重建 DOM，动画状态不丢）
+  for (var i = 1; i <= TOTAL; i++) {
+    var sp = document.createElement("span");
+    sp.className = "dot" + (rec[i] ? " rec" : "");
+    matrix.appendChild(sp);
+    dots.push(sp);
+  }
+
+  // 系统本地时间对应的「第几天」（不锁上限，>500 时格子保持 500 格原样全满）
+  function rawDayNow() {
+    var n = new Date();
+    var s = n.getFullYear() + "-" + B.pad(n.getMonth() + 1) + "-" + B.pad(n.getDate());
+    return B.dayOf(s);
+  }
+
+  function flowDelaySec(idx) {
+    /* 已过格子的柔光流动相位：按格子顺序排波，并用当前系统时间的秒数对齐起始相位 */
+    var sec = Date.now() / 1000;
+    return "-" + (((sec % 8) + (idx - 1) * 0.045) % 8).toFixed(2) + "s";
+  }
+
+  function applyState(animateChange) {
+    var raw = rawDayNow();
+    var changedDay = (raw !== lastRaw);
+    lastRaw = raw;
+    var overflow = raw > TOTAL;
+    var firstPlay = !initPlayed;
+    initPlayed = true;
+
+    // 欢迎语只在超过 500 天时出现，其他内容与排版一律不动
+    note.hidden = !overflow;
+
+    var passedCount = Math.max(0, Math.min(TOTAL, raw));   // <=500 时就是实际天数；>500 时 500 格全亮
+    for (var idx = 1; idx <= TOTAL; idx++) {
+      var el = dots[idx - 1];
+      var cls = "dot";
+      if (idx <= passedCount) cls += " past";
+      if (!overflow && raw >= 1 && idx === raw) cls += " past today";
+      if (rec[idx]) cls += " rec";
+      if (el.className !== cls) {
+        var hadPast = el.className.indexOf(" past") >= 0;
+        el.className = cls;
+        if (animateChange && !hadPast && (cls.indexOf(" past") >= 0) && !reduceMotion) {
+          el.classList.add("just-lit");
+          (function (node) { setTimeout(function () { node.classList.remove("just-lit"); }, 700); })(el);
+        }
+      }
+      if (idx <= passedCount) {
+        /* 柔光相位随当前系统时间对齐（仅首次或跨天变化时写入，避免动画跳动） */
+        if (firstPlay || changedDay || overflow !== (el.getAttribute("data-ov") === "1")) {
+          el.style.setProperty("--fd", flowDelaySec(idx));
+        }
+        el.setAttribute("data-ov", overflow ? "1" : "0");
+      } else {
+        if (el.style.getPropertyValue("--fd")) el.style.removeProperty("--fd");
+        el.removeAttribute("data-ov");
+      }
+      /* 入场逐格点亮生长（只第一次播放）：从第 1 格一路长到「今天」 */
+      if (firstPlay && !reduceMotion) {
+        el.classList.add("grow-in");
+        el.style.setProperty("--gd", Math.min(1.5, (idx / Math.max(1, passedCount || 1)) * 1.15).toFixed(3) + "s");
+      }
+    }
+    if (firstPlay) {
+      setTimeout(function () { dots.forEach(function (d) { d.classList.remove("grow-in"); }); }, 2100);
+    }
+    matrix.setAttribute("aria-label", overflow
+      ? "500 天点阵已全部走完，现在是我们在一起超过 500 天的日子；共有 " + recCount + " 个记录日带小芽标出。"
+      : "500 天点阵：系统时间今天是第 " + Math.max(1, raw) + " 天，今天在第 " + Math.min(TOTAL, Math.max(1, raw)) + " 格；共有 " + recCount + " 个记录日，带小芽标出。");
+  }
+
+  applyState(false);
+
+  /* 实时跟随系统时间：每 15 秒 + 切回页面 / 恢复前进缓存时检查是否跨天或跨过第 500 天 */
+  setInterval(function () { if (rawDayNow() !== lastRaw) applyState(true); }, 15000);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && rawDayNow() !== lastRaw) applyState(true);
+  });
+  window.addEventListener("pageshow", function (e) { if (e.persisted && rawDayNow() !== lastRaw) applyState(true); });
+
+  // 时间线（原有逻辑不变）
   var tl = document.getElementById("timeline");
   D.timeline.forEach(function (e) {
     var n = B.dayOf(e.date);

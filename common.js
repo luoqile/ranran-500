@@ -28,7 +28,7 @@
 
   // 给各页面脚本用
   window.BUG = {
-    D: D, TOTAL: TOTAL, todayDay: todayDay, reduceMotion: reduceMotion,
+    D: D, TOTAL: TOTAL, todayDay: todayDay, rawTodayDay: dayOf(todayStr()), todayStr: todayStr, reduceMotion: reduceMotion,
     pad: pad, parseD: parseD, dayOf: dayOf, fmtDate: fmtDate, $: $, $$: $$
   };
 

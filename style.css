@@ -150,11 +150,11 @@ main{max-width:560px;margin:0 auto;padding:0 18px 132px}
 .count-line{margin:0 0 4px;font-size:16px;font-weight:800}
 .count-line b{font-weight:900;background:linear-gradient(transparent 60%, var(--bug-hi) 60%);padding:0 2px}
 .matrix{
-  display:grid;grid-template-columns:repeat(50,1fr);gap:.55%;
+  display:grid;grid-template-columns:repeat(50,1fr);column-gap:2px;row-gap:5px;
   width:100%;margin:18px 0 8px;
 }
 .dot{
-  position:relative;aspect-ratio:1/1;border-radius:50%;
+  position:relative;width:100%;max-width:9px;justify-self:center;aspect-ratio:1/1;border-radius:50%;
   background:#F1DFB8;
 }
 .dot.past{background:var(--bug)}
@@ -1536,4 +1536,33 @@ body.gate-lock .topbar .music-btn,body.env-lock .topbar .music-btn{pointer-event
 .px-plush-bubble{bottom:88%;min-width:150px;max-width:226px;font-size:12.5px;padding:8px 11px}
 @media (max-height:700px){
   .px-plush{bottom:122px;height:23vh;width:min(56vw,206px)}
+}
+
+/* ==========================================================
+   日子页点阵：随系统时间变化的点亮动画与超过 500 天欢迎语
+   - 入场：按天数顺序逐格点亮生长到今天（只播一次）
+   - 日常：已过格子带相位对齐系统时间的柔光流动；今天红点呼吸发光、小皇冠轻摇
+   - 跨零点自动推进：新点亮的格子单独弹亮一下（just-lit），不整阵重闪
+   ========================================================== */
+.dot.past{animation:dot-flow 8s ease-in-out infinite;animation-delay:var(--fd,0s)}
+@keyframes dot-flow{0%,100%{filter:brightness(1)}45%{filter:brightness(1.09)}60%{filter:brightness(1.04)}}
+.dot.grow-in{animation:dot-grow .55s cubic-bezier(.2,1.4,.4,1) var(--gd,0s) both, dot-flow 8s ease-in-out calc(var(--gd,0s) + .5s) infinite}
+@keyframes dot-grow{0%{transform:scale(.25);opacity:.2}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
+.dot.just-lit{animation:dot-just-lit .62s cubic-bezier(.2,1.45,.4,1)}
+@keyframes dot-just-lit{0%{transform:scale(.3);background:#FFE38F}55%{transform:scale(1.32);background:#FFD24A}100%{transform:scale(1)}}
+.dot.today{background:var(--crown);box-shadow:0 0 0 2px var(--paper);animation:today-pulse 2.4s ease-out infinite}
+@keyframes today-pulse{
+  0%{box-shadow:0 0 0 2px var(--paper),0 0 0 3px rgba(242,107,78,.38)}
+  70%{box-shadow:0 0 0 2px var(--paper),0 0 0 10px rgba(242,107,78,0)}
+  100%{box-shadow:0 0 0 2px var(--paper),0 0 0 3px rgba(242,107,78,0)}
+}
+.dot.today::after{animation:crown-sway 2.8s ease-in-out infinite}
+@keyframes crown-sway{0%,100%{transform:translateX(-50%) rotate(-4deg)}50%{transform:translateX(-50%) rotate(5deg)}}
+.past500-note{margin:10px 0 2px;display:inline-flex;align-items:center;gap:6px;background:var(--bug-hi);color:var(--cocoa);
+  border:2.5px solid var(--cocoa);border-radius:14px;padding:7px 13px;font-size:13.5px;font-weight:900;line-height:1.6;
+  box-shadow:0 3px 0 var(--cocoa);transform:rotate(-.8deg);animation:after-in-soft .55s cubic-bezier(.2,1.15,.35,1)}
+.past500-note[hidden]{display:none}
+@keyframes after-in-soft{from{opacity:0;transform:translateY(8px) scale(.94) rotate(-.8deg)}to{opacity:1;transform:translateY(0) scale(1) rotate(-.8deg)}}
+@media (prefers-reduced-motion: reduce){
+  .dot.past,.dot.grow-in,.dot.just-lit,.dot.today,.dot.today::after,.past500-note{animation:none !important}
 }
