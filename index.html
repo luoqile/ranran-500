@@ -218,28 +218,40 @@
       envReset();
       if (main) { try { main.focus({ preventScroll: true }); } catch (e) {} }
       if (window.BUG_GATE && window.BUG_GATE.onOpened) window.BUG_GATE.onOpened();
-    }, 720));
+    }, 1020));
   }
 
-  /* 拆信主时间线（与 CSS 的 duration 对齐，一环扣一环）：
-     封口贴蓄力飞走 0.62s → 封盖翻开 1.0s → 信纸抽出 1.1s → 信纸展开 0.9s → 淡出收场 */
-  function startOpening() {
+  /* 拆信主时间线 v4（整体放慢，先让信封柔和淡入落定，再一环扣一环拆）：
+     软入场淡入 .85s → 封口贴蓄力飞走 .96s → 封盖后倒隐去 .78s + 内衬三角立起 1.06s
+     → 信纸抽出 1.42s → 信纸展开 1.18s（逐行浮现 + 邮票轻弹）→ 停留细品 → 1.0s 淡出收场
+     点头进入时（fromNod）入场前奏额外多留 270ms，看完小熊虫点头不着急 */
+  function startOpening(opts) {
     if (playing) return;
     playing = true;
     clearTimers();
+    var fromNod = !!(opts && opts.fromNod === true);
+    var leadIn = fromNod ? 1020 : 720;   // 信封淡入落定的前奏时长，之后才开始动封口贴
     window.scrollTo(0, 0);
-    envoy.hidden = false;
     document.body.classList.remove("env-done");
     lock(true);
     envoy.classList.remove("is-leaving", "is-after", "is-after-fading", "is-reappear", "is-pre", "no-anim");
-    envoy.classList.add("is-opening");
     envReset();
-    void env.offsetWidth;
-    timers.push(setTimeout(function () { env.classList.add("is-sealing"); }, 30));      // 封口贴飞出
-    timers.push(setTimeout(function () { env.classList.add("is-open"); }, 520));       // 封盖翻开（封口贴飞走后）
-    timers.push(setTimeout(function () { env.classList.add("is-rise"); }, 1340));      // 信纸抽出（封盖快翻完时接上）
-    timers.push(setTimeout(function () { env.classList.add("is-unfold"); }, 2510));    // 信纸展开（抽到位后）
-    timers.push(setTimeout(finish, 3860));                                             // 收场淡出
+    var skipEnter = !!(opts && opts.skipEnter === true);
+    if (!skipEnter) {
+      envoy.classList.add("no-anim", "is-pre");
+      envoy.hidden = false;
+      void envoy.offsetWidth;             // 先摆好「未入场」姿态
+      envoy.classList.remove("no-anim");  // 恢复过渡，下一步平滑浮入
+    } else {
+      envoy.hidden = false;
+    }
+    envoy.classList.add("is-opening");
+    timers.push(setTimeout(function () { envoy.classList.remove("is-pre"); }, 60));
+    timers.push(setTimeout(function () { env.classList.add("is-sealing"); }, leadIn + 40));       // 封口贴慢慢蓄力飞走
+    timers.push(setTimeout(function () { env.classList.add("is-open"); }, leadIn + 800));         // 封盖后倒 + 内衬立起
+    timers.push(setTimeout(function () { env.classList.add("is-rise"); }, leadIn + 2180));        // 信纸缓缓抽出
+    timers.push(setTimeout(function () { env.classList.add("is-unfold"); }, leadIn + 3760));      // 信纸缓缓展开
+    timers.push(setTimeout(finish, leadIn + 6060));                                              // 展开后多停留一会儿再收场
   }
 
   /* 回退模式（手势不可用 / 跳过后）：显示闭合信封 + 按钮拆信 */
@@ -313,7 +325,7 @@
       envReset();
       void env.offsetWidth;
       playing = false;
-      startOpening();
+      startOpening({ skipEnter: true });
     }, 330 + 720));
   }
 

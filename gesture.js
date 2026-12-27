@@ -184,15 +184,19 @@
       gate.classList.add("is-ack");                      // 小熊虫也向你点头
       setBubble("好嘞！收到啦", "小熊虫慢慢帮你把信拆开～");
       vibrate([20, 40, 30]);
-      setTimeout(function () { gate.classList.add("is-leaving"); }, 960);
+      /* 先让点头回弹和气泡留足时间（1.15s），随后点头页慢慢淡出，
+         信封同时在底下柔和淡入叠化（不再瞬间隐藏硬切），开信动作等信封落定后再开始 */
+      setTimeout(function () {
+        gate.classList.add("is-leaving");
+        document.body.classList.remove("gate-lock");
+        mode = "opening";
+        if (window.bugEnv && window.bugEnv.play) window.bugEnv.play({ fromNod: true });
+      }, 1150);
       setTimeout(function () {
         gate.hidden = true;
         gate.classList.remove("is-leaving");
-        document.body.classList.remove("gate-lock");
-        mode = "opening";
-        if (window.bugEnv && window.bugEnv.play) window.bugEnv.play();
-        setTimeout(function () { gate.classList.remove("is-ack"); }, 300);
-      }, 1360);
+        setTimeout(function () { gate.classList.remove("is-ack"); }, 100);
+      }, 2300);
     } else if (mode === "dock") {
       mode = "closing";
       nodDock.hidden = true;
