@@ -127,6 +127,12 @@
       btn.setAttribute("aria-label", on ? "暂停配乐《船到桥头》" : "播放配乐《船到桥头》");
       btn.title = !on ? "点一下播放配乐（八音盒《船到桥头》）"
         : (playing ? "点一下暂停配乐" : "点一下屏幕，配乐就响");
+      /* 同步开场音乐提示：被微信自动播放策略拦截时明确告诉用户可以点屏幕唤醒 */
+      $$("[data-music-hint]").forEach(function (el) {
+        if (playing) el.textContent = "♪ 配乐《船到桥头》播放中 · 点右上角可暂停";
+        else if (on) el.textContent = "点右上角 ♪ 有配乐 · 还没响的话点一下屏幕也会响";
+        else el.textContent = "点右上角 ♪ 有配乐《船到桥头》";
+      });
     }
     function saveState() { try { localStorage.setItem(MUSIC_KEY, on ? "on" : "off"); } catch (e) {} }
     function savePos() {

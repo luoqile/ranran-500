@@ -26,6 +26,7 @@
   var textZoom = 1, textZoomT = 1, textFade = 1, textFadeT = 1, ringZoom = 1, ringZoomT = 1, textYaw = 0, zooming = false;
   var timers = [];
   var closeTimer = 0, closing = false, lastAgainAt = 0;
+  var plushApi = null, plushTried = false;
   var isMobile = window.innerWidth < 520;
   var REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
@@ -87,6 +88,11 @@
       '<div class="px-bug" id="pxBug" role="button" tabindex="0" aria-label="摸摸小熊虫，它会说话">' +
         '<div class="px-bug-inner"><img src="mascot/bug-wave.webp" alt="小熊虫" width="600" height="614"></div>' +
         '<div class="px-bubble" id="pxBubble" aria-live="polite"></div>' +
+      '</div>' +
+      '<div class="px-plush" id="pxPlush" hidden>' +
+        '<canvas id="pxPlushCanvas"></canvas>' +
+        '<div class="px-plush-hint" id="pxPlushHint">摸摸它 · 捏扁它 · 双指捏捏试试</div>' +
+        '<div class="px-plush-bubble" id="pxPlushBubble" aria-live="polite"></div>' +
       '</div>' +
       '<button class="px-mic" id="pxMic" type="button" hidden>用麦克风吹气</button>' +
       '<div class="px-tip" id="pxTip">按住蛋糕吹气 · 也可以直接点一下 · 拖动旋转 / 双指缩放</div>' +
@@ -716,9 +722,32 @@
     orbitShown = true; orbitT = Date.now(); photoMode = "orbit"; ringZoom = 1; ringZoomT = 1;
     stage.classList.add("show-gallery");
   }
+  /* 软体 3D 小熊虫同步：进入 final 出现、文字放大/光箱打开时收起；由状态流转函数与 tick 双保险驱动（兼容无 WebGL 回退） */
+  function syncPlush() {
+    if (!stage) return;
+    var wantPlush = (phase === "final" && !zooming && !lightboxOn);
+    if (wantPlush && !plushTried) {
+      plushTried = true;
+      if (window.BugPlush) {
+        try {
+          plushApi = window.BugPlush.create({
+            root: $("#pxPlush"), canvas: $("#pxPlushCanvas"), bubble: $("#pxPlushBubble"), hint: $("#pxPlushHint")
+          });
+        } catch (e) { plushApi = null; }
+      }
+    }
+    if (plushApi) {
+      try {
+        plushApi.setActive(wantPlush);
+        stage.classList.toggle("plush-on", wantPlush);
+      } catch (e) {}
+    }
+  }
+
   function enterFinal() {
     phase = "final";
     stage.classList.add("is-final");
+    syncPlush();
     uShift = 1;
     say("500 天快乐！这些照片，都是我们走过的路～", 3800);
     vibrate([15, 40, 25]);
@@ -824,6 +853,7 @@
   function enterPhotos() {
     if (phase !== "final" || zooming || lightboxOn) return;
     zooming = true; phase = "zooming";
+    syncPlush();
     vibrate(20);
     var W = stage.clientWidth, H = stage.clientHeight, best = 0, bd = 1e9;
     for (var i = 0; i < photoPos.length; i++) {
@@ -842,13 +872,15 @@
 
   function openLightbox(i) {
     var p = photos[i]; if (!p) return;
-    lightboxOn = true; lightboxIdx = i;
+    lightboxOn = true;
+    syncPlush(); lightboxIdx = i;
     elLightboxImg.src = p.src;
     elLightboxCap.innerHTML = "<b>" + p.name + "</b><span>" + (p.date ? p.date.replace(/-/g, ".") + " · " : "") + (p.caption || "") + "</span>";
     elLightbox.hidden = false;
   }
   function closeLightbox() {
-    lightboxOn = false; lightboxIdx = -1; elLightbox.hidden = true;
+    lightboxOn = false;
+    syncPlush(); lightboxIdx = -1; elLightbox.hidden = true;
     // 从照片退回：文字重新淡入、回到原大小，照片环复位（都是缓动，不硬切）
     textZoomT = 1; textFadeT = 1; ringZoomT = 1; textYaw = 0;
   }
@@ -1057,6 +1089,7 @@
       root3.rotation.y += (yawTarget - root3.rotation.y) * 0.06;
       renderer.render(scene, camera);
     }
+    syncPlush();
     layoutPhotos(timeT);
   }
   function startLoop() { if (raf) cancelAnimationFrame(raf); lastT = 0; raf = requestAnimationFrame(tick); }
@@ -1073,7 +1106,8 @@
     textZoom = 1; textZoomT = 1; textFade = 1; textFadeT = 1; textYaw = 0; zooming = false;
     for (var i = 0; i < 5; i++) flameOut[i] = 0;
     photoMode = "off"; orbitShown = false; burstParams = []; photoPos = [];
-    stage.classList.remove("is-ready", "is-blowing", "candles-out", "is-final", "show-gallery", "show-float", "show-burst", "is-fire", "is-flash", "is-zooming", "px-leaving", "is-fallback");
+    stage.classList.remove("is-ready", "is-blowing", "candles-out", "is-final", "show-gallery", "show-float", "show-burst", "is-fire", "is-flash", "is-zooming", "px-leaving", "is-fallback", "plush-on");
+    if (plushApi) { try { plushApi.setActive(false); } catch (e) {} }
     stage.hidden = true;
     if (elSmoke) elSmoke.innerHTML = "";
     if (elPhotos) Array.prototype.forEach.call(elPhotos.children, function (el) { el.style.opacity = "0"; });
@@ -1139,6 +1173,8 @@
     if (!stage || stage.hidden || closing) return;
     closing = true;
     clearT(); stopMic(); stopLoop();
+    if (plushApi) { try { plushApi.setActive(false); } catch (e) {} }
+    stage.classList.remove("plush-on");
     stage.classList.add("px-leaving");
     closeTimer = setTimeout(function () {
       closeTimer = 0; closing = false;
