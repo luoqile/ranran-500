@@ -127,7 +127,7 @@
     if (!photos.length) photos.push({ src: "mascot/bug-wave.webp", name: "我们", caption: "", date: "" });
     elPhotos.innerHTML = photos.map(function (p, i) {
       return '<button class="px-photo" type="button" data-i="' + i + '" tabindex="-1" aria-label="看照片：' + p.name + '">' +
-        '<img src="' + p.src + '" alt="" loading="lazy"></button>';
+        '<img src="' + p.src + '" alt="" decoding="async"></button>';
     }).join("");
 
     elBug.addEventListener("click", poke);

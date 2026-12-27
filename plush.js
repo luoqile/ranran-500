@@ -163,16 +163,14 @@
     scene.add(root3);
 
     /* 灯光：复用主舞台已有灯光即可，但为玩偶补充一点点暖光保证在字态背景上也通透 */
-    var fillLight = new THREE.DirectionalLight(0xfff3da, 0.42);
-    fillLight.position.set(-2, 4, 5);
-    scene.add(fillLight);
+    /* 全部使用 MeshBasicMaterial 固有色，不再受主场景无环境光影响，颜色 100% 还原官方 */
 
-    var matCream = new THREE.MeshLambertMaterial({ color: 0xfad389, emissive: 0x3a240c, emissiveIntensity: 0.28 });
-    var matBellyTan = new THREE.MeshLambertMaterial({ color: 0xdc9663, emissive: 0x2b1908, emissiveIntensity: 0.22 });
+    var matCream = new THREE.MeshBasicMaterial({ color: 0xfad389 });
+    var matBellyTan = new THREE.MeshBasicMaterial({ color: 0xdc9663 });
     var matInk = new THREE.MeshBasicMaterial({ color: INK });
     var matCheek = new THREE.MeshBasicMaterial({ color: 0xf28b77, transparent: true, opacity: 0.94 });
-    var matWhite = new THREE.MeshLambertMaterial({ color: 0xfffdf6, emissive: 0x504636, emissiveIntensity: 0.4 });
-    var matOrange = new THREE.MeshLambertMaterial({ color: 0xf6a623, emissive: 0x4a2a06, emissiveIntensity: 0.25 });
+    var matWhite = new THREE.MeshBasicMaterial({ color: 0xfffdf6 });
+    var matOrange = new THREE.MeshBasicMaterial({ color: 0xf6a623 });
 
     function addOutlined(geo, mat, parent, thick) {
       var g = new THREE.Group();
@@ -185,7 +183,7 @@
     var detailGroup = new THREE.Group();
     root3.add(detailGroup);
     var bodyGeo = buildBodyGeometry();
-    root3.add(new THREE.Mesh(bodyGeo, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3a240c, emissiveIntensity: 0.26 })));
+    root3.add(new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ vertexColors: true })));
     root3.add(new THREE.Mesh(bodyGeo, outlineMat(0.046)));
 
     var earPivots = [];
@@ -724,7 +722,7 @@
       if (on === active) return;
       active = on;
       root3.visible = on;
-      fillLight.visible = on;
+
       setPoolVisible(on);
       if (uiRoot) {
         if (on) { uiRoot.removeAttribute("hidden"); uiRoot.classList.add("is-on"); }
@@ -735,7 +733,7 @@
         var m = viewMetrics();
         if (!freePos) freePos = clampWorldPos(defaultWorldPos(m).x, defaultWorldPos(m).y, m);
         updateChargeUI();
-        say(crownOn ? "随便拖我去哪儿！摸头挠肚、点王冠有彩蛋～" : "点旁边的王冠，给我戴回去吧～", 3800);
+        say(crownOn ? "随便拖我！摸头挠肚、点王冠有彩蛋" : "点旁边的王冠，给我戴回去吧", 3600);
         setMood("happy", 2400);
         burst("heart", 3);
       } else {
@@ -770,7 +768,6 @@
       return { crownOn: crownOn, charging: charging, charge: charge, freePos: freePos, mood: mood, tickling: performance.now() < tickleUntil, jumping: jumping || jumpY > 0.02, pts: cs };
     }
 
-    fillLight.visible = false;
     return { setActive: setActive, update: update, hitTest: hitTest, owns: owns, activePointerCount: activePointerCount, pointerDown: pointerDown, pointerMove: pointerMove, pointerUp: pointerUp, resetToy: resetToy, debugState: debugState, isActive: function () { return active; } };
   }
 

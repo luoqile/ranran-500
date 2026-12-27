@@ -109,13 +109,12 @@ main{max-width:560px;margin:0 auto;padding:0 18px 132px}
 .sticker .l1{display:block;font-size:clamp(34px,9.5vw,48px);letter-spacing:.04em}
 .sticker .l2{
   display:inline-block;margin-top:6px;font-size:clamp(82px,23vw,118px);letter-spacing:-.02em;
-  color:var(--bug);
-  -webkit-text-stroke:9px #fff;paint-order:stroke fill;
-  filter:drop-shadow(0 6px 0 var(--cocoa));
+  color:var(--bug);-webkit-text-stroke:0;filter:none;
+  text-shadow:-2px -2px 0 #fff,2px -2px 0 #fff,-2px 2px 0 #fff,2px 2px 0 #fff,0 -2px 0 #fff,0 2px 0 #fff,-2px 0 0 #fff,2px 0 0 #fff,0 6px 0 var(--cocoa);
 }
 .sticker .l2 em{
   font-style:normal;font-size:.38em;vertical-align:.62em;margin-left:6px;
-  color:var(--crown);
+  color:var(--crown);text-shadow:0 3px 0 rgba(74,46,27,.18);-webkit-text-stroke:0;
 }
 .hero-bug{
   width:clamp(118px,32vw,168px);height:auto;flex:none;
@@ -601,7 +600,7 @@ body.gate-lock{overflow:hidden}
 .gate-stage{position:relative;z-index:2;flex:1;width:100%;max-width:560px;min-height:0;display:flex;align-items:center;justify-content:center;margin:8px 0}
 .gate-three{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .gate-digit-fallback{display:none;font-weight:900;font-size:min(48vw,250px);line-height:1;color:var(--bug);
-  -webkit-text-stroke:10px #fff;paint-order:stroke fill;filter:drop-shadow(0 8px 0 rgba(0,0,0,.3))}
+  -webkit-text-stroke:0;filter:none;text-shadow:0 8px 0 rgba(0,0,0,.35)}
 .gesture-gate.no-three .gate-digit-fallback{display:block}
 .gesture-gate.no-three .gate-three{display:none}
 .gate-digit-fallback.show{display:block}
@@ -1259,7 +1258,7 @@ body.ck-lock{overflow:hidden}
 
 /* 无 WebGL 时的 DOM 回退 */
 .px-text-fallback{display:none;position:absolute;left:0;right:0;top:32%;z-index:3;text-align:center;font-weight:900;line-height:1;
-  color:var(--bug);-webkit-text-stroke:8px #fff;paint-order:stroke fill;filter:drop-shadow(0 6px 0 var(--cocoa))}
+  color:var(--bug);-webkit-text-stroke:0;filter:none;text-shadow:-2px -2px 0 #fff,2px -2px 0 #fff,-2px 2px 0 #fff,2px 2px 0 #fff,0 6px 0 var(--cocoa)}
 .px-text-fallback b{display:block;font-size:clamp(60px,19vw,104px)}
 .px-text-fallback span{display:block;font-size:clamp(32px,10.5vw,58px);margin-top:10px;color:#FFD98A}
 .px-stage.is-fallback .px-text-fallback{display:block}
@@ -1588,7 +1587,7 @@ body.gate-lock .topbar .music-btn,body.env-lock .topbar .music-btn{pointer-event
 /* 无 WebGL 兜底玩偶的迷你王冠 */
 .px-plush.is-dom-fallback .px-plush-dom-card{position:relative}
 .dom-mini-crown{position:absolute;left:50%;top:-20px;transform:translateX(-50%);font-style:normal;font-size:32px;
-  color:#F6A623;-webkit-text-stroke:3px var(--cocoa);paint-order:stroke fill;pointer-events:none;transition:opacity .25s ease}
+  color:#F6A623;-webkit-text-stroke:0;pointer-events:none;transition:opacity .25s ease}
 .px-plush.crown-off .dom-mini-crown{opacity:0}
 
 /* 气泡固定两行贴纸高度与舒适锚点：不碰上方粒子字，也不遮玩偶表情 */
@@ -1808,3 +1807,17 @@ body.gate-lock .topbar .music-btn,body.env-lock .topbar .music-btn{pointer-event
   .game-panel{grid-row:4;grid-column:2}
   section.game > .game-rules{grid-row:5;grid-column:1 / -1;margin-top:0}
 }
+
+
+/* 照片特写裁剪框：overflow:hidden 物理裁剪，不依赖 clip-path，任何浏览器都不会溢出卡片 */
+.photo-crop{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;border-radius:12px;
+  border:3px solid var(--cocoa);background:#F6E7C4;box-sizing:border-box}
+.game-photo{margin:0 0 14px}
+.game-photo img{width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:cover;border:0;border-radius:0;background:transparent;box-sizing:border-box;display:block}
+.game-photo.is-closeup img{transform:scale(var(--zoom,1.9));transform-origin:var(--ox,50%) var(--oy,50%);clip-path:none}
+@media (min-width:768px){
+  .game-photo img{height:100%;max-height:none}
+}
+
+/* 气泡自然两行排版，不拆单字、不遮上方粒子字 */
+.px-plush-ui .px-plush-bubble{bottom:76px;max-width:224px;min-width:150px;font-size:12px;text-wrap:wrap}

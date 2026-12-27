@@ -153,3 +153,9 @@ python -m http.server 8000
 - 小熊虫形象版权归原作者 ACHI 所有，本页仅作私人纪念使用，不作商用。
 - 配乐《船到桥头》为本项目自制合成，无第三方版权。
 - 照片为个人回忆，请勿转载。
+
+## 模型与字体跨内核兼容补丁
+
+- 小熊虫所有部件材质统一改为 `MeshBasicMaterial` 固有色（不依赖场景灯光），避免在主粒子场景（无 AmbientLight）里奶油黄被乘成深棕；轨道 12 张照片去掉 `loading="lazy"` 改立即加载，杜绝移动圆盘里照片空白。
+- 全站清理 `-webkit-text-stroke` + `paint-order`（不支持 paint-order 的国产/WebKit 内核白描边会吃掉字心，导致封面「天」字变没）：封面「500」改实色黄 + 2px `text-shadow` 细白边 + 深棕硬投影，「天」改实色橘红；秦皇岛统一深棕 + 黄色荧光底。
+- 猜照片特写裁剪改为外层 `.photo-crop`（`overflow:hidden` + 固定 4:3 + 边框圆角）物理裁剪，不再只靠 `clip-path`（部分内核 transform+clip-path 失效会导致放大图溢出盖住计分栏和标题，比例失调）。
