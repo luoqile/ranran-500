@@ -100,6 +100,43 @@
       '</div>' +
       '<div class="ck-actors">' +
         '<div class="ck-scene">' +
+          '<div class="ck-dream" aria-hidden="true">' +
+            '<div class="ck-nebula"></div>' +
+            '<div class="ck-bokeh" id="ckBokeh"></div>' +
+            '<div class="ck-rings"><i></i><i></i><i></i><i></i><b></b></div>' +
+            '<div class="ck-tree" id="ckTree">' +
+              '<div class="ck-tree-glow"></div>' +
+              '<svg class="ck-tree-svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax meet">' +
+                '<defs>' +
+                  '<linearGradient id="ckTrunkG" x1="0" y1="1" x2="0" y2="0">' +
+                    '<stop offset="0%" stop-color="#F3B76B"/><stop offset="45%" stop-color="#FFD892"/><stop offset="100%" stop-color="#FFEFD0"/>' +
+                  '</linearGradient>' +
+                  '<filter id="ckTreeBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7"/></filter>' +
+                '</defs>' +
+                '<g fill="none" stroke="url(#ckTrunkG)" stroke-linecap="round" filter="url(#ckTreeBlur)" opacity=".55">' +
+                  '<path d="M200 300 C 197 258 192 228 198 196" stroke-width="20"/>' +
+                  '<path d="M197 205 C 172 176 142 154 112 134" stroke-width="11"/>' +
+                  '<path d="M199 194 C 224 164 252 144 288 124" stroke-width="11"/>' +
+                  '<path d="M197 178 C 186 142 182 112 192 80" stroke-width="9"/>' +
+                '</g>' +
+                '<g fill="none" stroke="url(#ckTrunkG)" stroke-linecap="round">' +
+                  '<path class="ck-t-trunk" d="M200 300 C 197 258 192 228 198 196" stroke-width="17"/>' +
+                  '<path class="ck-t-b1" d="M197 205 C 172 176 142 154 112 134" stroke-width="9"/>' +
+                  '<path class="ck-t-b2" d="M199 194 C 224 164 252 144 288 124" stroke-width="9"/>' +
+                  '<path class="ck-t-b3" d="M197 178 C 186 142 182 112 192 80" stroke-width="7.5"/>' +
+                  '<path class="ck-t-b4" d="M176 180 C 152 170 132 160 108 152" stroke-width="5.5"/>' +
+                  '<path class="ck-t-b5" d="M222 166 C 244 168 262 166 282 158" stroke-width="5.5"/>' +
+                  '<path class="ck-t-b6" d="M150 156 C 146 134 140 118 128 104" stroke-width="4.5"/>' +
+                  '<path class="ck-t-b7" d="M252 148 C 258 128 262 114 268 100" stroke-width="4.5"/>' +
+                  '<path class="ck-t-b8" d="M190 128 C 170 112 156 102 142 92" stroke-width="4"/>' +
+                  '<path class="ck-t-b9" d="M192 108 C 208 94 222 86 238 82" stroke-width="4"/>' +
+                '</g>' +
+              '</svg>' +
+              '<div class="ck-blossoms" id="ckBlossoms"></div>' +
+            '</div>' +
+            '<div class="ck-big" id="ckBig"><span class="ck-big-num">500</span><span class="ck-big-day">天</span></div>' +
+            '<div class="ck-petals" id="ckPetals"></div>' +
+          '</div>' +
           '<div class="ck-bug" role="button" tabindex="0" aria-label="摸摸小熊虫，它会说话">' +
             '<div class="ck-bug-inner"><img src="mascot/bug-wave.webp" alt="小熊虫" width="600" height="614"></div>' +
             '<div class="ck-bubble" aria-live="polite"></div>' +
@@ -149,6 +186,7 @@
       return f;
     });
     buildAmbientFx();
+    buildDream();
 
     // 小熊虫：点一下 → 说话 + 抖一下
     bug.addEventListener("click", poke);
@@ -177,6 +215,80 @@
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && root && !root.hidden && !root.classList.contains("is-leaving")) close();
     });
+  }
+
+  /* ---------------- 梦境背景：光之树 / 花瓣 / 光斑 / 金环（参考「欢迎来到 2027」的呈现） ---------------- */
+  function buildDream() {
+    var blossomsEl = root.querySelector("#ckBlossoms");
+    var petalsEl = root.querySelector("#ckPetals");
+    var bokehEl = root.querySelector("#ckBokeh");
+
+    // 花冠：围绕几簇枝头撒发光的花团（比 svg 更容易做逐朵绽放）
+    if (blossomsEl) {
+      var clusters = [
+        [30, 44, 22, 15], [40, 34, 20, 14], [50, 26, 22, 14], [60, 34, 20, 14], [70, 44, 22, 15],
+        [36, 52, 16, 10], [64, 52, 16, 10], [50, 40, 26, 14], [33, 36, 14, 10], [67, 36, 14, 10],
+        [45, 46, 16, 10], [55, 46, 16, 10], [50, 33, 14, 9]
+      ];
+      var html = "", i, k;
+      for (i = 0; i < 96; i++) {
+        var c = clusters[i % clusters.length];
+        var ang = Math.random() * Math.PI * 2, rr = Math.pow(Math.random(), 0.62);
+        var x = c[0] + Math.cos(ang) * rr * c[2];
+        var y = c[1] + Math.sin(ang) * rr * c[3];
+        var size = 5 + Math.random() * 10;
+        var delay = Math.round((Math.abs(x - 50) / 50) * 380 + Math.random() * 300 + 120);
+        var warm = Math.random() < 0.22;
+        html += '<i class="ck-bl" style="left:' + x.toFixed(1) + '%;top:' + y.toFixed(1) + '%;width:' + size.toFixed(1) + 'px;height:' + size.toFixed(1) + 'px;' +
+          '--d:' + delay + 'ms;--fl:' + (1.8 + Math.random() * 2.4).toFixed(2) + 's;--fd:' + (Math.random() * 2).toFixed(2) + 's;' +
+          '--hue:' + (warm ? '#FFF3D6' : '#FFE4F0') + '"></i>';
+      }
+      blossomsEl.innerHTML = html;
+    }
+
+    // 背景光斑（虚化的暖粉/金圆点，制造景深）
+    if (bokehEl) {
+      var bh = "";
+      for (i = 0; i < 12; i++) {
+        var bsize = 14 + Math.random() * 34;
+        bh += '<i style="left:' + (4 + Math.random() * 92).toFixed(1) + '%;top:' + (8 + Math.random() * 70).toFixed(1) + '%;width:' + bsize.toFixed(0) + 'px;height:' + bsize.toFixed(0) + 'px;' +
+          '--bd:' + (Math.random() * 4).toFixed(2) + 's;--bf:' + (3.4 + Math.random() * 2.6).toFixed(2) + 's;opacity:' + (0.1 + Math.random() * 0.16).toFixed(2) + ';' +
+          'background:radial-gradient(circle, ' + (Math.random() < 0.5 ? 'rgba(255,214,240,.95)' : 'rgba(255,226,170,.95)') + ' 0%, rgba(255,200,230,0) 68%)"></i>';
+      }
+      bokehEl.innerHTML = bh;
+    }
+
+    // 持续飘落的花瓣
+    if (petalsEl) {
+      var ph = "";
+      for (i = 0; i < 24; i++) {
+        var ps = 7 + Math.random() * 9;
+        var dur = 7.5 + Math.random() * 8;
+        var del = -(Math.random() * dur);
+        ph += '<i class="ck-petal" style="left:' + (-6 + Math.random() * 112).toFixed(1) + '%;width:' + ps.toFixed(1) + 'px;height:' + (ps * 0.72).toFixed(1) + 'px;' +
+          '--pd:' + del.toFixed(2) + 's;--pf:' + dur.toFixed(2) + 's;--swx:' + (Math.random() * 90 - 45).toFixed(0) + 'px;--rot:' + (Math.random() * 360 + 180).toFixed(0) + 'deg;' +
+          '--po:' + (0.5 + Math.random() * 0.45).toFixed(2) + ';filter:blur(' + (Math.random() < 0.35 ? (0.8 + Math.random() * 1.6) : 0).toFixed(1) + 'px)"></i>';
+      }
+      petalsEl.innerHTML = ph;
+    }
+  }
+
+  // 光核落定的那一下：从中间迸出一圈花瓣（只在开场播一次，用完即删）
+  function petalBurst() {
+    var petalsEl = root && root.querySelector("#ckPetals");
+    if (!petalsEl) return;
+    for (var i = 0; i < 16; i++) {
+      var p = document.createElement("i");
+      p.className = "ck-petal burst";
+      var ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.4;
+      var dist = 90 + Math.random() * 130;
+      var sz = 7 + Math.random() * 8;
+      p.style.cssText = "left:50%;top:34%;width:" + sz.toFixed(1) + "px;height:" + (sz * 0.74).toFixed(1) + "px;" +
+        "--tx:" + (Math.cos(ang) * dist).toFixed(0) + "px;--ty:" + (Math.sin(ang) * dist * 0.62 - 28).toFixed(0) + "px;" +
+        "--rot:" + (Math.random() * 320 - 160).toFixed(0) + "deg;--bd:" + (Math.random() * 90).toFixed(0) + "ms";
+      petalsEl.appendChild(p);
+      (function (el) { setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1900); })(p);
+    }
   }
 
   /* ---------------- 环境粒子：飘浮火星 + 气流条 ---------------- */
@@ -428,7 +540,7 @@
   /* ---------------- 打开 / 关闭 / 重置 ---------------- */
   function clearT() { timers.forEach(clearTimeout); timers = []; if (bubbleTimer) { clearTimeout(bubbleTimer); bubbleTimer = 0; } if (pressTimer) { clearTimeout(pressTimer); pressTimer = 0; } }
   function resetScene() {
-    root.classList.remove("is-cake", "is-serve", "is-ready", "mosaic-on", "is-final", "is-leaving", "is-blowing", "candles-out");
+    root.classList.remove("is-cake", "is-serve", "is-ready", "mosaic-on", "is-final", "is-leaving", "is-blowing", "candles-out", "is-dream");
     cakeWrap.classList.remove("is-pop", "is-blown");
     bug.classList.remove("is-in", "is-walking", "is-poked");
     hideBubble();
@@ -451,26 +563,33 @@
     document.body.classList.add("ck-lock");
     void root.offsetWidth;
 
-    // ① 蛋糕：渐显 + 回弹弹出
-    root.classList.add("is-cake");
-    cakeWrap.classList.add("is-pop");
-    startFx();
+    // ⓪ 梦境开场：金环浮现、光之树开花、巨大琉璃「500」落定、花瓣飘散（参考「欢迎来到 2027」）
+    void root.offsetWidth;
+    root.classList.add("is-dream");
+    timers.push(setTimeout(petalBurst, 1560));
+
+    // ① 蛋糕：在光树上场之后，渐显 + 回弹弹出
     timers.push(setTimeout(function () {
-      cakeWrap.classList.remove("is-pop");
-      void cakeWrap.offsetWidth;
-    }, 980));
+      root.classList.add("is-cake");
+      cakeWrap.classList.add("is-pop");
+      startFx();
+      timers.push(setTimeout(function () {
+        cakeWrap.classList.remove("is-pop");
+        void cakeWrap.offsetWidth;
+      }, 980));
+    }, 1360));
     // ② 小熊虫：从左侧走进来
-    timers.push(setTimeout(function () { bug.classList.add("is-in", "is-walking"); }, 1040));
+    timers.push(setTimeout(function () { bug.classList.add("is-in", "is-walking"); }, 2420));
     // ③ 一起推到面前
     timers.push(setTimeout(function () {
       root.classList.add("is-serve");
       timers.push(setTimeout(function () { bug.classList.remove("is-walking"); }, 1160));
-    }, 2380));
+    }, 3720));
     // ④ 就绪
     timers.push(setTimeout(function () {
       root.classList.add("is-ready");
       say("500 天快乐！凑近一点，吹蜡烛吧～", 3200);
-    }, 3660));
+    }, 4980));
 
     if (!REDUCED) { try { closeBtn.focus({ preventScroll: true }); } catch (e) {} }
   }
