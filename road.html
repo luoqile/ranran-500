@@ -10,7 +10,6 @@
 <body data-page="road">
 
 <header class="topbar">
-  <span class="daypill"><span class="crown" aria-hidden="true"></span>第 <b data-day>500</b> 天</span>
   <div class="daybar" aria-hidden="true"><i id="barFill"></i><b id="barMark"></b></div>
   <button class="music-btn" id="musicBtn" type="button" aria-pressed="false" aria-label="播放配乐《船到桥头》" title="点一下听配乐"><span aria-hidden="true">♪</span></button>
 </header>
@@ -22,7 +21,6 @@
     <h2 class="sec-title reveal">路</h2>
     <p class="stats reveal" id="stats"></p>
     <div id="stations"></div>
-    <div class="next reveal" id="st-next"></div>
 
     <div class="cta-row reveal">
       <a class="btn" href="draw.html">让小熊虫翻张车票 →</a>
@@ -63,7 +61,7 @@
 
   var first = D.stations[0], last = D.stations[D.stations.length - 1];
   document.getElementById("stats").innerHTML =
-    "走过 <b>" + D.stations.length + "</b> 站 ｜ 第一站 <b>" + first.name + "</b> ｜ 最新一站 <b>" + last.name + "</b> ｜ 下一站 <b>" + D.nextStop.name + "</b>";
+    "走过 <b>" + D.stations.length + "</b> 站 ｜ 第一站 <b>" + first.name + "</b> ｜ 最新一站 <b>" + last.name + "</b>";
 
   var wrap = document.getElementById("stations");
   var totalStr = B.pad(D.stations.length);
@@ -99,12 +97,6 @@
       '</div>';
     wrap.appendChild(art);
   });
-
-  document.getElementById("st-next").innerHTML =
-    '<img class="next-bug" src="mascot/bug-peek.webp" alt="" width="300" height="300" loading="lazy">' +
-    '<h3>' + D.nextStop.name + '</h3>' +
-    '<p>' + D.nextStop.note + '</p>' +
-    '<span class="chip ghost">待出发</span>';
 })();
 </script>
 </body>

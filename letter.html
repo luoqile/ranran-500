@@ -10,10 +10,57 @@
 <body data-page="letter">
 
 <header class="topbar">
-  <span class="daypill"><span class="crown" aria-hidden="true"></span>第 <b data-day>500</b> 天</span>
   <div class="daybar" aria-hidden="true"><i id="barFill"></i><b id="barMark"></b></div>
   <button class="music-btn" id="musicBtn" type="button" aria-pressed="false" aria-label="播放配乐《船到桥头》" title="点一下听配乐"><span aria-hidden="true">♪</span></button>
 </header>
+
+
+<!-- ============ 收信动画：信折回、装进信封、封口贴贴回 → 下一站 秦皇岛 ============ -->
+<div class="envoy" id="foldOverlay" role="dialog" aria-modal="true" aria-labelledby="foldAfterTitle" hidden>
+  <div class="envoy-stage" id="foldStage">
+    <div class="env-float">
+      <div class="envelope" id="foldEnv" aria-hidden="true">
+        <div class="env-back"></div>
+        <div class="env-letter">
+          <div class="env-letter-head">
+            <span class="to"><b data-recipient>冉冉</b> 收</span>
+            <span class="from">from <span data-sender>你的我</span></span>
+          </div>
+          <div class="env-letter-body">
+            <i class="ln w92"></i><i class="ln w84"></i><i class="ln w88"></i><i class="ln w70"></i><i class="ln w56"></i>
+          </div>
+          <div class="env-letter-foot">
+            <span class="env-stamp"><span class="crown"></span></span>
+          </div>
+        </div>
+        <svg class="env-front" viewBox="0 0 300 200" aria-hidden="true">
+          <path class="ep-paper" d="M10 4 H290 Q296 4 296 10 V184 Q296 196 284 196 H16 Q4 196 4 184 V10 Q4 4 10 4 Z"/>
+          <path class="ep-line" d="M4 6 L150 113 L296 6"/>
+          <path class="ep-line ep-line-soft" d="M4 196 L116 110 M296 196 L184 110"/>
+        </svg>
+        <div class="env-flap">
+          <div class="flap-face flap-out">
+            <svg viewBox="0 0 300 114" aria-hidden="true"><path d="M12 3 H288 Q296 3 292 10 L157 102 Q150 107 143 102 L8 10 Q4 3 12 3 Z"/></svg>
+          </div>
+          <div class="flap-face flap-in">
+            <svg viewBox="0 0 300 114" aria-hidden="true"><path d="M12 3 H288 Q296 3 292 10 L157 102 Q150 107 143 102 L8 10 Q4 3 12 3 Z"/></svg>
+          </div>
+        </div>
+        <div class="env-seal"><span class="crown" aria-hidden="true"></span></div>
+      </div>
+    </div>
+    <div class="envoy-after">
+      <p class="after-kicker">信收好了</p>
+      <h2 class="after-title" id="foldAfterTitle" tabindex="-1">下一站 <em>秦皇岛</em></h2>
+      <p class="after-sub">等下一次出发，再添一站。</p>
+      <img class="after-bug" src="mascot/bug-peek.webp" alt="" width="300" height="300">
+      <div class="after-actions">
+        <a class="btn" href="index.html">再读一遍信</a>
+        <button class="btn ghost" id="foldBack" type="button">留在这页</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <main>
 
@@ -31,7 +78,12 @@
       <p class="quote" id="quote"></p>
     </div>
 
-    <p class="page-no">— <span data-day>500</span> / <span data-total>500</span> —</p>
+    <p class="page-no">— <span data-total>500</span> —</p>
+
+    <div class="cta-row reveal">
+      <button class="btn" id="foldBtn" type="button">把信收好 →</button>
+    </div>
+    <p class="fold-hint reveal">点一下，小熊虫把信折好、装回信封，再看看下一站</p>
 
     <div class="closing-actions reveal">
       <a class="btn ghost" href="index.html">再读一遍</a>
@@ -71,6 +123,84 @@
   });
   document.getElementById("closingDate").textContent = D.meta.closingDate;
   document.getElementById("quote").textContent = "——「" + D.meta.quote + "」";
+})();
+</script>
+<script>
+(function () {
+  var overlay = document.getElementById("foldOverlay");
+  var env = document.getElementById("foldEnv");
+  var btn = document.getElementById("foldBtn");
+  var afterTitle = document.getElementById("foldAfterTitle");
+  var foldBack = document.getElementById("foldBack");
+  var reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var timers = [], playing = false;
+
+  function clearT() { timers.forEach(clearTimeout); timers = []; }
+  function resetEnv() { env.classList.remove("is-sealing", "is-unsealed", "is-open", "is-rise", "is-unfold", "no-anim"); }
+  function lock(on) {
+    var main = document.querySelector("main"), topbar = document.querySelector(".topbar"), tabbar = document.querySelector(".tabbar");
+    [main, topbar, tabbar].forEach(function (el) {
+      if (!el) return;
+      if (on) el.setAttribute("aria-hidden", "true"); else el.removeAttribute("aria-hidden");
+    });
+  }
+
+  /* 收信动画：摆成「已拆开」→ 信纸折回 → 滑回信封 → 封盖合上 → 封口贴贴回 → 下一站 秦皇岛 */
+  function start() {
+    if (playing) return;
+    playing = true;
+    clearT();
+    window.scrollTo(0, 0);
+    overlay.hidden = false;
+    lock(true);
+    overlay.classList.add("no-anim");
+    env.classList.add("no-anim");
+    overlay.classList.remove("is-leaving", "is-after", "is-opening");
+    resetEnv();
+    env.classList.add("is-unsealed", "is-open", "is-rise", "is-unfold");
+    overlay.classList.add("is-opening");
+    void env.offsetWidth;
+
+    function run() {
+      overlay.classList.remove("no-anim");
+      env.classList.remove("no-anim");
+      void env.offsetWidth;
+      if (reduced) {
+        resetEnv();
+        overlay.classList.remove("is-opening");
+        overlay.classList.add("is-after");
+        playing = false;
+        try { afterTitle.focus({ preventScroll: true }); } catch (e) {}
+        return;
+      }
+      timers.push(setTimeout(function () { env.classList.remove("is-unfold"); }, 520));    // 信纸折回
+      timers.push(setTimeout(function () { env.classList.remove("is-rise"); }, 1260));      // 滑回信封
+      timers.push(setTimeout(function () { env.classList.remove("is-open"); }, 2000));      // 封盖合上
+      timers.push(setTimeout(function () { env.classList.remove("is-unsealed"); }, 2780));  // 封口贴贴回
+      timers.push(setTimeout(function () {
+        overlay.classList.remove("is-opening");
+        overlay.classList.add("is-after");
+        playing = false;
+        try { afterTitle.focus({ preventScroll: true }); } catch (e) {}
+      }, 3420));
+    }
+    setTimeout(run, 60);      // 等复位样式生效后再开动画（不用 rAF，后台标签页也稳）
+  }
+
+  function closeOverlay() {
+    clearT();
+    overlay.hidden = true;
+    overlay.classList.remove("is-after", "is-opening", "is-leaving", "no-anim");
+    resetEnv();
+    lock(false);
+    playing = false;
+  }
+
+  btn.addEventListener("click", start);
+  foldBack.addEventListener("click", closeOverlay);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !overlay.hidden && !playing) closeOverlay();
+  });
 })();
 </script>
 </body>

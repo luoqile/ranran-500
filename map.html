@@ -10,7 +10,6 @@
 <body data-page="map">
 
 <header class="topbar">
-  <span class="daypill"><span class="crown" aria-hidden="true"></span>第 <b data-day>500</b> 天</span>
   <div class="daybar" aria-hidden="true"><i id="barFill"></i><b id="barMark"></b></div>
   <button class="music-btn" id="musicBtn" type="button" aria-pressed="false" aria-label="播放配乐《船到桥头》" title="点一下听配乐"><span aria-hidden="true">♪</span></button>
 </header>
@@ -34,7 +33,7 @@
         <div class="nanhai" aria-hidden="true"><svg id="nanhaiSvg" viewBox=""></svg></div>
       </div>
       <div class="map-legend" id="mapLegend" role="group" aria-label="城市列表（点城市看那一站）"></div>
-      <p class="map-foot">淡黄 = 去过的省份，橘红编号 = 去过的城市，虚线白点 = 下一站。底图据 <a href="https://github.com/zkeyoned/map-of-us-template" target="_blank" rel="noopener">zkeyoned/map-of-us-template</a>（MIT）的省界数据简化而来，仅作示意。</p>
+      <p class="map-foot">淡黄 = 去过的省份，橘红编号 = 去过的城市，虚线是走过的顺序。底图据 <a href="https://github.com/zkeyoned/map-of-us-template" target="_blank" rel="noopener">zkeyoned/map-of-us-template</a>（MIT）的省界数据简化而来，仅作示意。</p>
 
       <!-- 点城市后出现的小卡 -->
       <div class="city-sheet" id="citySheet" hidden>
@@ -82,10 +81,9 @@
     "阳泉":   [10, -146],
     "石家庄": [139, -155],
     "北京":   [205, -29],
-    "秦皇岛": [195, 74],
     "上海":   [102, 10],
     "桂林":   [-115, 33],
-    "邯郸":   [-5, 110]
+    "邯郸":   [-5, 110],
   };
 
   function projX(lng) { return M.proj.ox + (lng * RAD - M.proj.mxMin) * M.proj.s; }
@@ -124,11 +122,6 @@
     }
     groups[st.name].visits.push(st);
   });
-  var nxt = D.nextStop, nc = nxt && D.cities && D.cities[nxt.name];
-  if (nc && !groups[nxt.name]) {
-    groups[nxt.name] = { name: nxt.name, lat: nc.lat, lng: nc.lng, visits: [], next: true };
-    order.push(nxt.name);
-  }
   order.forEach(function (name, i) { groups[name].no = i + 1; });
 
   /* ---------- 路线（第一次去的新城市顺序） ---------- */
@@ -147,10 +140,8 @@
     var dx = ax + ui[0], dy = ay + ui[1];
     leaders += '<line class="leader" x1="' + ax.toFixed(1) + '" y1="' + ay.toFixed(1) + '" x2="' + dx.toFixed(1) + '" y2="' + dy.toFixed(1) + '"></line>' +
                '<circle class="anchor-dot" cx="' + ax.toFixed(1) + '" cy="' + ay.toFixed(1) + '" r="3.4"></circle>';
-    var aria = g.next
-      ? g.name + "，下一站，还没去，点开看看"
-      : g.name + "，" + (g.visits.length > 1 ? "去过 " + g.visits.length + " 次" : "去过") + "，点开看这一站";
-    pinsHtml += '<button type="button" class="pin' + (g.next ? " next" : "") + '" data-city="' + g.name + '"' +
+    var aria = g.name + "，" + (g.visits.length > 1 ? "去过 " + g.visits.length + " 次" : "去过") + "，点开看这一站";
+    pinsHtml += '<button type="button" class="pin" data-city="' + g.name + '"' +
       ' style="left:' + (dx / M.w * 100).toFixed(2) + '%;top:' + (dy / M.h * 100).toFixed(2) + '%"' +
       ' aria-label="' + aria + '">' +
       '<span aria-hidden="true">' + B.pad(g.no) + '</span>' +
@@ -161,17 +152,14 @@
 
   var legendHtml = order.map(function (name) {
     var g = groups[name];
-    return '<button type="button" class="city-chip' + (g.next ? " next" : "") + '" data-city="' + name + '">' +
+    return '<button type="button" class="city-chip" data-city="' + name + '">' +
       '<i aria-hidden="true">' + B.pad(g.no) + '</i>' + g.name + '</button>';
   }).join("");
   document.getElementById("mapLegend").innerHTML = legendHtml;
 
   /* ---------- 统计句 ---------- */
-  var visitedCities = order.filter(function (n) { return !groups[n].next; }).length;
-  var nextCities = order.filter(function (n) { return groups[n].next; }).length;
   document.getElementById("mapStat").innerHTML =
-    "点亮 <b>" + Object.keys(lit).length + "</b> 个省 · <b>" + order.length + "</b> 座城 ｜ 已出发 <b>" + visitedCities + "</b> 座" +
-    (nextCities ? " · 待出发 <b>" + nextCities + "</b> 座（" + D.nextStop.name + "）" : "");
+    "点亮 <b>" + Object.keys(lit).length + "</b> 个省 · <b>" + order.length + "</b> 座城 ｜ 走过 <b>" + D.stations.length + "</b> 站";
 
   svg.setAttribute("aria-label",
     "中国地图：点亮的省份有 " + M.provinces.filter(function (p) { return lit[p.ad]; }).map(function (p) { return p.name; }).join("、") +
@@ -189,15 +177,7 @@
     if (!g) return;
     lastPin = pin || null;
     sheetTitle.textContent = g.name;
-    if (g.next) {
-      sheetSub.textContent = "下一站 · 还没出发";
-      sheetBody.innerHTML =
-        '<a class="visit" href="road.html#st-next">' +
-          '<img src="mascot/bug-peek.webp" alt="" loading="lazy">' +
-          '<span class="visit-main"><b>' + g.name + '</b><span>' + D.nextStop.note + '</span></span>' +
-          '<span class="visit-go">看空位 →</span>' +
-        '</a>';
-    } else {
+    {
       sheetSub.textContent = "去过 " + g.visits.length + " 次";
       sheetBody.innerHTML = g.visits.map(function (st) {
         var d = B.dayOf(st.date);

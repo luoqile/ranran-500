@@ -87,7 +87,7 @@
     <button class="btn envoy-btn" id="envOpen" type="button">拆开信</button>
     <button class="envoy-skip" id="envSkip" type="button">跳过，直接看信</button>
     <div class="envoy-after" id="envoyAfter" aria-live="polite">
-      <p class="after-kicker">信合上了</p>
+      <p class="after-kicker">信收好了</p>
       <h2 class="after-title" id="afterTitle" tabindex="-1">下一站 <em>秦皇岛</em></h2>
       <p class="after-sub">还没去，先占个座。</p>
       <img class="after-bug" src="mascot/bug-peek.webp" alt="" width="300" height="300">
@@ -100,7 +100,6 @@
 </div>
 
 <header class="topbar">
-  <span class="daypill"><span class="crown" aria-hidden="true"></span>第 <b data-day>500</b> 天</span>
   <div class="daybar" aria-hidden="true"><i id="barFill"></i><b id="barMark"></b></div>
   <button class="music-btn" id="musicBtn" type="button" aria-pressed="false" aria-label="播放配乐《船到桥头》" title="点一下听配乐"><span aria-hidden="true">♪</span></button>
 </header>
@@ -265,25 +264,23 @@
     env.classList.add("is-unsealed", "is-open", "is-rise", "is-unfold");
     envoy.classList.add("is-opening");
     void env.offsetWidth;
-    // 2) 下一帧起按节奏倒放
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        envoy.classList.remove("no-anim");
-        env.classList.remove("no-anim");
-        void env.offsetWidth;
-        timers.push(setTimeout(function () { env.classList.remove("is-unfold"); }, 520));   // 信纸折回
-        timers.push(setTimeout(function () { env.classList.remove("is-rise"); }, 1260));     // 滑回信封
-        timers.push(setTimeout(function () { env.classList.remove("is-open"); }, 2000));     // 封盖合上
-        timers.push(setTimeout(function () { env.classList.remove("is-unsealed"); }, 2780)); // 封口贴贴回
-        timers.push(setTimeout(function () {
-          envoy.classList.remove("is-opening");
-          envoy.classList.add("is-after");
-          if (afterTitle) { try { afterTitle.focus({ preventScroll: true }); } catch (e) {} }
-          playing = false;
-          remember();
-        }, 3420));
-      });
-    });
+    // 2) 60ms 后开动画，按节奏倒放（setTimeout 比 rAF 稳，后台/无头环境也能跑）
+    timers.push(setTimeout(function () {
+      envoy.classList.remove("no-anim");
+      env.classList.remove("no-anim");
+      void env.offsetWidth;
+      timers.push(setTimeout(function () { env.classList.remove("is-unfold"); }, 520));   // 信纸折回
+      timers.push(setTimeout(function () { env.classList.remove("is-rise"); }, 1260));     // 滑回信封
+      timers.push(setTimeout(function () { env.classList.remove("is-open"); }, 2000));     // 封盖合上
+      timers.push(setTimeout(function () { env.classList.remove("is-unsealed"); }, 2780)); // 封口贴贴回
+      timers.push(setTimeout(function () {
+        envoy.classList.remove("is-opening");
+        envoy.classList.add("is-after");
+        if (afterTitle) { try { afterTitle.focus({ preventScroll: true }); } catch (e) {} }
+        playing = false;
+        remember();
+      }, 3420));
+    }, 60));
   }
 
   /* 从「下一站」画面回到封面 */
