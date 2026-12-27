@@ -226,7 +226,8 @@
             '<span class="rc-cake">' + CAKE_SVG + '</span>' +
             '<span class="rc-txt"><b>500 天蛋糕</b><span>已兑换 · ' + esc(cake) + '<br>凭这张券，什么时候兑现都有效</span></span>' +
             '<span class="rc-stamp">已兑换</span>' +
-          '</div>';
+          '</div>' +
+          '<div class="reward-more"><button class="btn ghost small" type="button" data-act="view-cake">端出蛋糕 · 吹蜡烛 →</button></div>';
       } else if (p >= THRESHOLD) {
         slot.setAttribute("data-state", "ready");
         slot.innerHTML =
@@ -257,6 +258,11 @@
   }
 
   document.addEventListener("click", function (ev) {
+    var view = ev.target.closest("[data-act='view-cake']");
+    if (view) {
+      if (getCake()) { if (window.BugCake) window.BugCake.open(); }
+      return;
+    }
     var btn = ev.target.closest("[data-act='redeem-cake']");
     if (!btn) return;
     if (redeem()) {
@@ -267,6 +273,8 @@
         slot.classList.add("pop");
       }
       try { if (navigator.vibrate) navigator.vibrate([15, 40, 25]); } catch (e) {}
+      // 兑换成功 → 端出 500 天蛋糕（渐显回弹 → 小熊虫端出来 → 摸它说话 → 吹蜡烛拼字）
+      if (window.BugCake) setTimeout(function () { try { window.BugCake.open(); } catch (e) {} }, 480);
     }
   });
 
