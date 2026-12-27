@@ -1181,3 +1181,93 @@ body.ck-lock{overflow:hidden}
 .ck-rings{top:76%}
 .ck-bubble{left:72%;bottom:88%}
 .ck-tree{top:-2%;width:112%}
+
+/* ==========================================================
+   粒子庆祝舞台（cake.js 新版 · 暖色粒子蛋糕 / 粒子字 / 照片环形画廊）
+   ========================================================== */
+.px-stage{
+  position:fixed;inset:0;z-index:360;overflow:hidden;color:#FFF3D6;
+  background:radial-gradient(ellipse at 50% 32%, #4A2E1B 0%, #2A1A10 46%, #160C06 100%);
+  transition:opacity .45s ease, transform .45s ease;
+}
+.px-stage[hidden]{display:none}
+.px-stage.px-leaving{opacity:0;transform:scale(1.03);pointer-events:none}
+.px-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer;outline:none;
+  transition:transform .6s cubic-bezier(.3,.8,.3,1)}
+.px-stage.is-blowing .px-canvas{transform:scale(1.012)}
+.px-vignette{position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:radial-gradient(ellipse at 50% 44%, rgba(0,0,0,0) 44%, rgba(10,5,2,.66) 100%)}
+.px-head{position:absolute;left:0;right:0;top:0;z-index:5;text-align:center;padding:22px 16px 0;pointer-events:none}
+.px-kicker{margin:0 0 4px;font-size:12.5px;font-weight:800;letter-spacing:.18em;color:rgba(255,243,214,.68)}
+.px-sub{margin:0;font-size:15.5px;font-weight:900;color:#FFD98A;transition:color .4s ease}
+.px-close{position:absolute;right:14px;top:14px;z-index:20;width:42px;height:42px;border-radius:50%;
+  border:2.5px solid rgba(255,243,214,.78);background:rgba(30,17,10,.55);color:#FFF3D6;font:inherit;font-size:18px;font-weight:900;cursor:pointer;padding:0}
+.px-smoke{position:absolute;inset:0;pointer-events:none;z-index:4}
+
+/* 小熊虫 + 气泡 */
+.px-bug{position:absolute;left:14px;bottom:118px;z-index:12;width:clamp(84px,23vw,108px);cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;
+  opacity:0;transform:translateY(26px) rotate(-6deg);transition:opacity .55s ease, transform .65s cubic-bezier(.2,1.2,.35,1)}
+.px-bug.is-in{opacity:1;transform:none}
+.px-bug-inner{border-radius:22px;border:3px solid var(--cocoa);background:#B08F78;box-shadow:0 5px 0 rgba(10,5,2,.5);overflow:hidden;transform-origin:50% 100%}
+.px-bug-inner img{display:block;width:100%;height:auto}
+.px-bug.is-poked .px-bug-inner{animation:bug-poke .45s cubic-bezier(.3,1.4,.4,1) 1}
+.px-bubble{position:absolute;left:72%;bottom:84%;min-width:142px;max-width:204px;padding:8px 11px;background:var(--paper);color:var(--cocoa);
+  border:2.5px solid var(--cocoa);border-radius:15px;box-shadow:0 4px 0 rgba(0,0,0,.3);font-size:13px;font-weight:800;line-height:1.55;text-align:left;
+  opacity:0;transform:translateY(6px) scale(.86);transform-origin:0 100%;pointer-events:none;transition:opacity .25s ease, transform .3s cubic-bezier(.2,1.4,.4,1)}
+.px-bubble.show{opacity:1;transform:none}
+.px-bubble::after{content:"";position:absolute;left:12px;bottom:-10px;width:15px;height:15px;background:var(--paper);
+  border-right:2.5px solid var(--cocoa);border-bottom:2.5px solid var(--cocoa);transform:rotate(45deg)}
+
+/* 提示 / 麦克风 / 结尾按钮 */
+.px-tip{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);z-index:9;margin:0;white-space:nowrap;
+  background:var(--paper);color:var(--cocoa);border:2.5px solid var(--cocoa);border-radius:999px;padding:5px 16px;font-size:13.5px;font-weight:900;
+  box-shadow:0 4px 0 var(--cocoa);opacity:0;transition:opacity .4s ease;pointer-events:none}
+.px-stage.is-ready .px-tip{opacity:1;animation:tip-bob 1.5s ease-in-out infinite}
+.px-mic{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);z-index:10;font-family:inherit;font-size:13px;font-weight:800;color:var(--cocoa);
+  background:var(--bug);border:2.5px solid var(--cocoa);border-radius:999px;padding:6px 16px;box-shadow:0 4px 0 var(--cocoa);cursor:pointer;white-space:nowrap}
+.px-mic[hidden]{display:none}
+.px-mic.is-on{background:var(--crown);color:#FFF6E4}
+.px-mic:disabled{opacity:.7;filter:grayscale(.35);cursor:default}
+.px-final{position:absolute;left:0;right:0;bottom:14px;z-index:11;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;
+  opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .5s ease, transform .5s ease;padding:0 14px}
+.px-stage.is-final .px-final{opacity:1;transform:none;pointer-events:auto}
+.px-stage.is-final .px-tip,.px-stage.is-final .px-mic{display:none}
+.px-final-t{margin:0;font-size:15px;font-weight:900;color:#FFE38F;letter-spacing:.03em;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.px-final-t b{color:#FFD24A}
+.px-final-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.px-gallery-tip{margin:0;font-size:11.5px;font-weight:700;color:rgba(255,243,214,.66)}
+
+/* 照片环形画廊 */
+.px-photos{position:absolute;inset:0;z-index:10;pointer-events:none}
+.px-photo{position:absolute;left:0;top:0;width:clamp(44px,12vw,60px);height:clamp(44px,12vw,60px);padding:0;border-radius:50%;
+  border:3px solid #FFF6E0;background:#F6E7C4;overflow:hidden;cursor:pointer;pointer-events:auto;outline:none;
+  box-shadow:0 0 0 2.5px var(--cocoa),0 0 0 6px rgba(255,210,74,.42),0 6px 16px rgba(0,0,0,.45);
+  opacity:0;transform:translate(-50%,-50%) scale(.3);transition:opacity .5s ease, box-shadow .2s ease;will-change:transform}
+.px-stage.show-gallery .px-photo{opacity:1}
+.px-photo img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+.px-photo:focus-visible{box-shadow:0 0 0 2.5px var(--cocoa),0 0 0 6px var(--crown),0 6px 16px rgba(0,0,0,.45)}
+
+/* 放大看照片 */
+.px-lightbox{position:fixed;inset:0;z-index:20;background:rgba(14,7,3,.84);display:flex;align-items:center;justify-content:center;padding:22px;opacity:0;animation:px-fade .25s ease forwards}
+.px-lightbox[hidden]{display:none}
+@keyframes px-fade{to{opacity:1}}
+.px-lightbox-box{max-width:min(86vw,380px);max-height:92vh;overflow:auto;background:var(--paper);border:3px solid var(--cocoa);border-radius:22px;box-shadow:0 6px 0 rgba(0,0,0,.35);padding:12px 12px 14px;text-align:center;transform:rotate(-1.2deg)}
+.px-lightbox-box img{display:block;width:100%;max-height:54vh;object-fit:cover;border-radius:14px;border:2.5px solid var(--cocoa);background:#F6E7C4}
+.px-lightbox-cap{margin:10px 2px 12px;color:var(--cocoa);text-align:left;line-height:1.6}
+.px-lightbox-cap b{display:block;font-size:16px;font-weight:900}
+.px-lightbox-cap span{font-size:13px;font-weight:700;color:var(--cocoa-2)}
+
+/* 无 WebGL 时的 DOM 回退 */
+.px-text-fallback{display:none;position:absolute;left:0;right:0;top:32%;z-index:3;text-align:center;font-weight:900;line-height:1;
+  color:var(--bug);-webkit-text-stroke:8px #fff;paint-order:stroke fill;filter:drop-shadow(0 6px 0 var(--cocoa))}
+.px-text-fallback b{display:block;font-size:clamp(60px,19vw,104px)}
+.px-text-fallback span{display:block;font-size:clamp(32px,10.5vw,58px);margin-top:10px;color:#FFD98A}
+.px-stage.is-fallback .px-text-fallback{display:block}
+.px-stage.is-fallback .px-canvas,.px-stage.is-fallback .px-tip,.px-stage.is-fallback .px-mic{display:none}
+
+/* v2 调优：背景提亮、暗角减弱、提示条挪到顶部避免和小熊虫打架 */
+.px-stage{background:radial-gradient(ellipse at 50% 32%, #5A3A22 0%, #321E12 46%, #1A0F08 100%)}
+.px-vignette{background:radial-gradient(ellipse at 50% 44%, rgba(0,0,0,0) 52%, rgba(10,5,2,.52) 100%)}
+.px-tip{top:88px;bottom:auto}
+.px-bug{width:clamp(78px,20vw,96px);bottom:112px}
+.px-bubble{left:76%;bottom:82%}
