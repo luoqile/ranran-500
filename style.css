@@ -576,3 +576,98 @@ body.env-done .hero-bug{transition-delay:.3s}
 body.env-done .hero-hook{transition-delay:.38s}
 body.env-done .scroll-hint{transition-delay:.52s}
 .music-btn.on:not(.playing) span{animation:none}
+
+/* ==========================================================
+   手势倒计时拆信（index 封面专用）
+   ========================================================== */
+body.gate-lock{overflow:hidden}
+.gesture-gate{
+  position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;
+  padding:16px 14px 20px;color:#FFF3D6;overflow:hidden;background:#2A1B10;
+  transition:opacity .5s ease, transform .5s cubic-bezier(.3,.8,.3,1);
+}
+.gesture-gate[hidden]{display:none}
+.gesture-gate.is-leaving{opacity:0;transform:scale(1.04);pointer-events:none}
+.gate-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:.46;filter:saturate(.95) contrast(1.02);background:#2A1B10}
+.gate-shade{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(circle at 50% 42%, rgba(42,27,16,.08), rgba(42,27,16,.62) 66%, rgba(42,27,16,.9) 100%),
+             linear-gradient(180deg, rgba(42,27,16,.62), rgba(42,27,16,.12) 34%, rgba(42,27,16,.2) 62%, rgba(42,27,16,.88))}
+.gate-skel,.dock-skel{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.gate-top{position:relative;z-index:2;width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.gate-title{font-weight:900;font-size:14.5px;letter-spacing:.06em;color:var(--cocoa);background:var(--paper);
+  border:2.5px solid var(--cocoa);border-radius:999px;padding:3px 14px;box-shadow:0 3px 0 var(--cocoa)}
+.gate-skip{font:inherit;font-weight:800;font-size:13px;color:#FFF3D6;background:rgba(74,46,27,.6);
+  border:2px solid rgba(255,243,214,.6);border-radius:999px;padding:6px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.gate-stage{position:relative;z-index:2;flex:1;width:100%;max-width:560px;min-height:0;display:flex;align-items:center;justify-content:center;margin:8px 0}
+.gate-three{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.gate-digit-fallback{display:none;font-weight:900;font-size:min(48vw,250px);line-height:1;color:var(--bug);
+  -webkit-text-stroke:10px #fff;paint-order:stroke fill;filter:drop-shadow(0 8px 0 rgba(0,0,0,.3))}
+.gesture-gate.no-three .gate-digit-fallback{display:block}
+.gesture-gate.no-three .gate-three{display:none}
+.gate-digit-fallback.show{display:block}
+.gate-bottom{position:relative;z-index:2;width:100%;max-width:560px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.gate-steps{display:flex;gap:7px;flex-wrap:wrap;justify-content:center}
+.g-step{display:inline-flex;align-items:center;gap:3px;padding:3px 10px 3px 4px;border-radius:999px;
+  background:rgba(255,253,246,.12);border:2px solid rgba(255,243,214,.34);color:#FFE9BE;font-weight:900;font-size:13px;line-height:1.4}
+.g-step svg{width:24px;height:24px;display:block}
+.g-step.is-done{background:var(--bug);color:var(--cocoa);border-color:var(--cocoa)}
+.g-step.is-now{background:var(--paper);color:var(--cocoa);border-color:var(--cocoa);animation:step-bob 1.5s ease-in-out infinite}
+@keyframes step-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+
+.gate-bubble{display:flex;align-items:center;gap:9px;width:100%;max-width:440px;
+  background:var(--paper);color:var(--cocoa);border:3px solid var(--cocoa);border-radius:20px;
+  padding:8px 14px 8px 8px;box-shadow:0 5px 0 rgba(0,0,0,.3)}
+.gate-bubble .g-bug{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2.5px solid var(--cocoa);flex:none;background:#F1DAA6}
+.gate-bubble .g-hand{width:38px;height:38px;flex:none}
+.gate-bubble .g-txt{display:flex;flex-direction:column;line-height:1.4;min-width:0}
+.gate-bubble .g-txt b{font-size:16.5px;font-weight:900}
+.gate-bubble .g-txt span{font-size:12px;font-weight:700;color:var(--cocoa-2)}
+.gate-priv{margin:0;font-size:11.5px;font-weight:600;opacity:.72;text-align:center;letter-spacing:.02em}
+
+.gate-fallback{display:none;width:100%;max-width:420px;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.gesture-gate.is-fallback .gate-fallback{display:flex}
+.gesture-gate.is-fallback .gate-stage,.gesture-gate.is-fallback .gate-steps,
+.gesture-gate.is-fallback .gate-bubble,.gesture-gate.is-fallback .gate-priv{display:none}
+.gate-fallback .fb-bug{width:104px;height:104px;border-radius:26px;border:3px solid var(--cocoa);object-fit:cover;background:#F1DAA6;box-shadow:0 5px 0 rgba(0,0,0,.3)}
+.gate-fallback p{margin:0;font-size:15px;font-weight:700;line-height:1.8;color:#FFF3D6}
+.gate-fallback .fb-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:4px}
+
+/* 开信后的迷你手势 dock：握拳合上信 */
+.gesture-dock{
+  position:fixed;right:12px;bottom:100px;z-index:120;width:88px;padding:3px;border-radius:20px;
+  background:var(--paper);border:3px solid var(--cocoa);box-shadow:0 5px 0 var(--cocoa);
+}
+.gesture-dock[hidden]{display:none}
+.gesture-dock .dock-box{position:relative;width:100%;aspect-ratio:3/4;border-radius:13px;overflow:hidden;background:#2A1B10}
+.gesture-dock video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.gesture-dock .dock-tip{
+  display:block;text-align:center;font-size:11.5px;font-weight:900;line-height:1.5;color:var(--cocoa);padding:2px 0 1px;white-space:nowrap;
+}
+.gesture-dock .dock-close{
+  position:absolute;top:-11px;right:-9px;width:28px;height:28px;border-radius:50%;
+  background:var(--paper);border:2.5px solid var(--cocoa);box-shadow:0 2px 0 var(--cocoa);
+  font:inherit;font-weight:900;font-size:14px;line-height:1;color:var(--cocoa);cursor:pointer;padding:0;z-index:2;
+}
+
+/* 拆信后的「下一站 秦皇岛」收尾画面 */
+.envoy-after{display:none}
+.envoy.is-after .envoy-after{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 10px}
+.envoy.is-after .envelope,.envoy.is-after .envoy-hint,.envoy.is-after .envoy-btn,.envoy.is-after .envoy-skip{display:none}
+.envoy-after .after-kicker{margin:0 0 8px;font-size:14px;font-weight:800;letter-spacing:.14em;color:var(--cocoa-2)}
+.envoy-after .after-title{margin:0;font-size:clamp(40px,12vw,62px);font-weight:900;line-height:1.1;letter-spacing:.02em;color:var(--cocoa);outline:none}
+.envoy-after .after-title em{font-style:normal;color:var(--bug);-webkit-text-stroke:8px #fff;paint-order:stroke fill;filter:drop-shadow(0 5px 0 var(--cocoa));font-size:1.08em;margin-left:6px}
+.envoy-after .after-sub{margin:14px 0 4px;font-size:16px;font-weight:700;color:var(--cocoa-2)}
+.envoy-after .after-bug{width:132px;height:132px;object-fit:cover;border-radius:30px;border:3px solid var(--cocoa);box-shadow:0 5px 0 rgba(74,46,27,.28);margin:14px 0 6px;transform:rotate(-3deg);background:#F1DAA6}
+.envoy-after .after-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.envoy.is-after .envoy-after{animation:pop .45s cubic-bezier(.2,1.3,.4,1)}
+.envelope.no-anim,.envelope.no-anim *{transition:none !important;animation:none !important}
+.envoy.no-anim,.envoy.no-anim *{transition:none !important;animation:none !important}
+
+/* 封口贴在「已拆开」状态下的隐藏态（关闭流程用） */
+.envelope.is-unsealed .env-seal{animation:none;opacity:0;transform:translate(38px,-64px) rotate(34deg) scale(1.16)}
+@media (max-width:380px){
+  .gate-bubble .g-bug{width:40px;height:40px}
+  .gate-bubble .g-txt b{font-size:15px}
+  .gesture-dock{width:78px;bottom:96px}
+}
+.gate-skel{z-index:1}

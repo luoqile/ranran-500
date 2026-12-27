@@ -8,6 +8,44 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-page="home">
+<!-- ============ 手势倒计时门（仅封面页） ============ -->
+<div class="gesture-gate" id="gestureGate" role="dialog" aria-modal="true" aria-label="手势倒计时拆信" hidden>
+  <video class="gate-video" id="gateVideo" muted playsinline aria-hidden="true"></video>
+  <div class="gate-shade" aria-hidden="true"></div>
+  <canvas class="gate-skel" id="gateSkel" aria-hidden="true"></canvas>
+  <div class="gate-top">
+    <span class="gate-title">用手势拆信 · 3 · 2 · 1</span>
+    <button class="gate-skip" id="gateSkip" type="button">跳过，直接拆信</button>
+  </div>
+  <div class="gate-stage" id="gateStage">
+    <div class="gate-three" id="gateThree" aria-hidden="true"></div>
+    <div class="gate-digit-fallback" id="gateDigit" aria-hidden="true"></div>
+  </div>
+  <div class="gate-bottom">
+    <div class="gate-steps" id="gateSteps" aria-hidden="true"></div>
+    <div class="gate-bubble" id="gateBubble" aria-live="polite"></div>
+    <p class="gate-priv">画面只在这台设备上识别手势，不会上传或保存</p>
+    <div class="gate-fallback" id="gateFallback">
+      <img class="fb-bug" src="mascot/bug-peek.webp" alt="" width="300" height="300">
+      <p id="fbText"></p>
+      <div class="fb-actions">
+        <button class="btn small" id="fbRetry" type="button">再试一次</button>
+        <button class="btn ghost" id="fbSkip" type="button">不用手势，直接拆信</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 开信后：右下角迷你手势窗，握拳合上 -->
+<div class="gesture-dock" id="gestureDock" hidden>
+  <button class="dock-close" id="dockClose" type="button" aria-label="收起摄像头，不再用手势合信">×</button>
+  <div class="dock-box">
+    <video id="dockVideo" muted playsinline aria-hidden="true"></video>
+    <canvas class="dock-skel" id="dockSkel" aria-hidden="true"></canvas>
+  </div>
+  <span class="dock-tip" id="dockTip">握拳合上</span>
+</div>
+
 
 <!-- ============ 拆信开场（仅封面页） ============ -->
 <div class="envoy" id="envoy" role="dialog" aria-modal="true" aria-labelledby="envoyHint" hidden>
@@ -46,6 +84,16 @@
     </div>
     <button class="btn envoy-btn" id="envOpen" type="button">拆开信</button>
     <button class="envoy-skip" id="envSkip" type="button">跳过，直接看信</button>
+    <div class="envoy-after" id="envoyAfter" aria-live="polite">
+      <p class="after-kicker">信合上了</p>
+      <h2 class="after-title" id="afterTitle" tabindex="-1">下一站 <em>秦皇岛</em></h2>
+      <p class="after-sub">还没去，先占个座。</p>
+      <img class="after-bug" src="mascot/bug-peek.webp" alt="" width="300" height="300">
+      <div class="after-actions">
+        <button class="btn" id="afterAgain" type="button">再拆一次</button>
+        <button class="btn ghost" id="afterBack" type="button">继续看信</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -105,6 +153,7 @@
 
 <script src="data.js"></script>
 <script src="common.js"></script>
+<script src="gesture.js"></script>
 <script>
 (function () {
   var D = window.DATA, box = document.getElementById("letterLines");
@@ -121,10 +170,12 @@
   var KEY = "bug500-env";
   var envoy = document.getElementById("envoy");
   var env = document.getElementById("envelope");
-  var stage = document.getElementById("envoyStage");
   var btnOpen = document.getElementById("envOpen");
   var btnSkip = document.getElementById("envSkip");
   var replay = document.getElementById("replayEnv");
+  var afterTitle = document.getElementById("afterTitle");
+  var afterAgain = document.getElementById("afterAgain");
+  var afterBack = document.getElementById("afterBack");
   var main = document.querySelector("main");
   var topbar = document.querySelector(".topbar");
   var tabbar = document.querySelector(".tabbar");
@@ -133,6 +184,7 @@
 
   function remember() { try { sessionStorage.setItem(KEY, "1"); } catch (e) {} }
   function seen() { try { return sessionStorage.getItem(KEY) === "1"; } catch (e) { return false; } }
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; }
 
   function lock(on) {
     document.body.classList.toggle("env-lock", on);
@@ -141,9 +193,13 @@
       if (on) el.setAttribute("aria-hidden", "true"); else el.removeAttribute("aria-hidden");
     });
   }
+  function envReset() {
+    env.classList.remove("is-sealing", "is-unsealed", "is-open", "is-rise", "is-unfold", "no-anim");
+  }
 
+  /* 正常拆信收场 */
   function finish() {
-    timers.forEach(clearTimeout); timers = [];
+    clearTimers();
     remember();
     lock(false);
     document.body.classList.add("env-done");
@@ -151,33 +207,97 @@
     envoy.classList.add("is-leaving");
     setTimeout(function () {
       envoy.hidden = true;
-      envoy.classList.remove("is-leaving", "is-opening");
-      env.classList.remove("is-sealing", "is-open", "is-rise", "is-unfold");
+      envoy.classList.remove("is-leaving", "is-opening", "is-after", "no-anim");
+      envReset();
       if (main) { try { main.focus({ preventScroll: true }); } catch (e) {} }
+      // 开信完成 → 让手势小窗接手：握拳合上信
+      if (window.BUG_GATE && window.BUG_GATE.onOpened) window.BUG_GATE.onOpened();
     }, 700);
   }
 
+  /* 拆信：封口贴飞出 → 封盖翻开 → 信纸抽出 → 信纸展开 → 收场 */
   function play() {
     if (playing) return;
     playing = true;
-    timers.forEach(clearTimeout); timers = [];
+    clearTimers();
     window.scrollTo(0, 0);
     envoy.hidden = false;
     document.body.classList.remove("env-done");
     lock(true);
-    envoy.classList.remove("is-leaving", "is-opening");
-    env.classList.remove("is-sealing", "is-open", "is-rise", "is-unfold");
-    void env.offsetWidth;                       // 让复位生效，再开始
+    envoy.classList.remove("is-leaving", "is-opening", "is-after", "no-anim");
+    envReset();
+    void env.offsetWidth;
     envoy.classList.add("is-opening");
     timers.push(setTimeout(function () { env.classList.add("is-sealing"); }, 30));
-    timers.push(setTimeout(function () { env.classList.add("is-open"); }, 330));   // 封盖翻开
-    timers.push(setTimeout(function () { env.classList.add("is-rise"); }, 700));   // 信纸抽出
-    timers.push(setTimeout(function () { env.classList.add("is-unfold"); }, 1320)); // 信纸展开
-    timers.push(setTimeout(finish, 2480));                                          // 收场
+    timers.push(setTimeout(function () { env.classList.add("is-open"); }, 330));
+    timers.push(setTimeout(function () { env.classList.add("is-rise"); }, 700));
+    timers.push(setTimeout(function () { env.classList.add("is-unfold"); }, 1320));
+    timers.push(setTimeout(finish, 2480));
+  }
+
+  /* 回退模式（手势不可用 / 跳过后）：显示闭合信封 + 按钮拆信 */
+  function showClosed() {
+    clearTimers();
+    playing = false;
+    envoy.hidden = false;
+    document.body.classList.remove("env-done");
+    lock(true);
+    envoy.classList.remove("is-leaving", "is-after", "is-opening", "no-anim");
+    envReset();
+    setTimeout(function () { try { btnOpen.focus({ preventScroll: true }); } catch (e) {} }, 60);
+  }
+
+  /* 握拳合上：倒放拆信 → 封口贴归位 → 出现「下一站 秦皇岛」 */
+  function closeByGesture() {
+    clearTimers();
+    playing = true;
+    window.scrollTo(0, 0);
+    envoy.hidden = false;
+    document.body.classList.remove("env-done");
+    lock(true);
+    // 1) 先无动画地摆成「已拆开」的样子
+    envoy.classList.add("no-anim");
+    env.classList.add("no-anim");
+    envoy.classList.remove("is-leaving", "is-after");
+    envReset();
+    env.classList.add("is-unsealed", "is-open", "is-rise", "is-unfold");
+    envoy.classList.add("is-opening");
+    void env.offsetWidth;
+    // 2) 下一帧起按节奏倒放
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        envoy.classList.remove("no-anim");
+        env.classList.remove("no-anim");
+        void env.offsetWidth;
+        timers.push(setTimeout(function () { env.classList.remove("is-unfold"); }, 520));   // 信纸折回
+        timers.push(setTimeout(function () { env.classList.remove("is-rise"); }, 1260));     // 滑回信封
+        timers.push(setTimeout(function () { env.classList.remove("is-open"); }, 2000));     // 封盖合上
+        timers.push(setTimeout(function () { env.classList.remove("is-unsealed"); }, 2780)); // 封口贴贴回
+        timers.push(setTimeout(function () {
+          envoy.classList.remove("is-opening");
+          envoy.classList.add("is-after");
+          if (afterTitle) { try { afterTitle.focus({ preventScroll: true }); } catch (e) {} }
+          playing = false;
+          remember();
+        }, 3420));
+      });
+    });
+  }
+
+  /* 从「下一站」画面回到封面 */
+  function leaveAfter() {
+    clearTimers();
+    envoy.classList.remove("is-after", "is-opening", "no-anim");
+    envoy.hidden = true;
+    lock(false);
+    document.body.classList.add("env-done");
+    envReset();
+    playing = false;
+    if (main) { try { main.focus({ preventScroll: true }); } catch (e) {} }
   }
 
   btnOpen.addEventListener("click", play);
-  env.addEventListener("click", play);
+  env.addEventListener("click", function () { if (!envoy.classList.contains("is-after")) play(); });
   btnSkip.addEventListener("click", function () {
     if (playing) return;
     remember();
@@ -186,7 +306,7 @@
     lock(false);
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && !envoy.hidden && !playing) { btnSkip.click(); }
+    if (e.key === "Escape" && !envoy.hidden && !playing && !envoy.classList.contains("is-after")) btnSkip.click();
   });
   if (replay) {
     replay.addEventListener("click", function () {
@@ -195,15 +315,22 @@
       play();
     });
   }
+  if (afterAgain) afterAgain.addEventListener("click", function () { playing = false; play(); });
+  if (afterBack) afterBack.addEventListener("click", leaveAfter);
 
   if (reduced || seen()) {
     envoy.hidden = true;
     document.body.classList.add("env-done");
+  } else if (window.BUG_GATE && window.BUG_GATE.willShow) {
+    /* 手势倒计时门先上场；拆信等它结束时调用 bugEnv.play() */
   } else {
     envoy.hidden = false;
     lock(true);
     setTimeout(function () { try { btnOpen.focus({ preventScroll: true }); } catch (e) {} }, 60);
   }
+
+  // 给手势脚本调用
+  window.bugEnv = { play: play, showClosed: showClosed, closeByGesture: closeByGesture };
 })();
 </script>
 </body>
