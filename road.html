@@ -27,6 +27,42 @@
     </div>
   </section>
 
+
+  <!-- 小游戏：照片猜猜看（答对 +2 分，集满 30 分收信后可兑换 500 天蛋糕） -->
+  <section class="game" id="game" aria-label="照片猜猜看">
+    <p class="page-kicker">小游戏 · 看照片猜地名</p>
+    <h2 class="sec-title reveal">照片猜猜看</h2>
+    <p class="sec-sub reveal">每张照片都来自我们走过的一站。答对一题 +2 分，集满 30 分，收信后就能兑换「500 天蛋糕」。</p>
+
+    <div class="card game-card reveal">
+      <div class="game-top">
+        <span class="game-pill" id="gameQNo">第 1 题</span>
+        <span class="game-score">已集 <b id="gamePts">0</b> / <b id="gameTarget">30</b> 分</span>
+      </div>
+      <div class="game-bar" aria-hidden="true"><i id="gameBarFill"></i></div>
+
+      <div class="game-photo">
+        <span class="tape" aria-hidden="true"></span>
+        <img id="gamePhoto" src="" alt="猜猜这是哪一站的照片">
+      </div>
+      <p class="game-q" id="gameQ">这是哪一站？</p>
+      <div class="game-options" id="gameOptions"></div>
+
+      <div class="game-feedback" id="gameFeedback" hidden>
+        <p class="gf-title" id="gfTitle"></p>
+        <p class="gf-note" id="gfNote"></p>
+        <button class="btn small" id="gameNext" type="button">下一题 →</button>
+      </div>
+
+      <div class="game-done" id="gameDone" hidden>
+        <b id="gameDoneTitle">集满 30 分啦！</b>
+        <span>去「收信」把信收好，就能兑换 500 天蛋糕。</span>
+        <a class="btn small" href="letter.html">去收信，兑换蛋糕 →</a>
+      </div>
+    </div>
+    <p class="game-rules reveal">答错不扣分，题目会随机换；积分一直累计，随时回来接着玩。</p>
+  </section>
+
   <nav class="pager" aria-label="翻页">
     <a href="map.html">← 地图</a>
     <a class="next" href="draw.html">下一页 · 抽一站 →</a>
@@ -97,6 +133,105 @@
       '</div>';
     wrap.appendChild(art);
   });
+})();
+</script>
+<script>
+(function () {
+  var B = window.BUG, D = B.D;
+  var THRESHOLD = (B.reward && B.reward.threshold) || 30;
+  var PER = 2;
+  var PTS_KEY = "bug500-points";
+
+  var card = document.getElementById("gameCard") || document.querySelector(".game-card");
+  var elQNo = document.getElementById("gameQNo");
+  var elPts = document.getElementById("gamePts");
+  var elTarget = document.getElementById("gameTarget");
+  var elBar = document.getElementById("gameBarFill");
+  var elPhoto = document.getElementById("gamePhoto");
+  var elOptions = document.getElementById("gameOptions");
+  var elFeedback = document.getElementById("gameFeedback");
+  var elTitle = document.getElementById("gfTitle");
+  var elNote = document.getElementById("gfNote");
+  var elNext = document.getElementById("gameNext");
+  var elDone = document.getElementById("gameDone");
+  var elDoneTitle = document.getElementById("gameDoneTitle");
+  if (!elPhoto || !elOptions) return;
+
+  var stations = D.stations.filter(function (s) { return s.photos && s.photos.length; });
+  var queue = [], current = null, answered = false, qNo = 0;
+
+  function loadPts() {
+    var p = 0;
+    try { p = parseInt(localStorage.getItem(PTS_KEY) || "0", 10); } catch (e) {}
+    return (isFinite(p) && p > 0) ? p : 0;
+  }
+  function savePts(p) { try { localStorage.setItem(PTS_KEY, String(p)); } catch (e) {} }
+  var points = loadPts();
+
+  function labelOf(st) { return st.name + (st.sub ? " · " + st.sub : ""); }
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function paintScore() {
+    elPts.textContent = Math.min(points, 999);
+    elBar.style.width = Math.max(0, Math.min(100, points / THRESHOLD * 100)) + "%";
+    if (points >= THRESHOLD) {
+      elDone.hidden = false;
+      elDoneTitle.textContent = "集满 " + THRESHOLD + " 分啦！";
+    }
+  }
+  window.addEventListener("storage", function (e) { if (e.key === PTS_KEY) { points = loadPts(); paintScore(); } });
+
+  function nextQuestion() {
+    if (!queue.length) queue = shuffle(stations.slice());
+    current = queue.pop();
+    qNo++;
+    answered = false;
+    var correct = labelOf(current);
+    var others = shuffle(stations.filter(function (s) { return s.id !== current.id; }).map(labelOf)).slice(0, 3);
+    var opts = shuffle([correct].concat(others));
+    elQNo.textContent = "第 " + qNo + " 题";
+    elPhoto.src = current.photos[0];
+    elPhoto.alt = "猜猜这是哪一站的照片";
+    elFeedback.hidden = true;
+    elOptions.innerHTML = opts.map(function (label) {
+      return '<button class="g-opt" type="button" data-label="' + label.replace(/"/g, "&quot;") + '">' + label + '</button>';
+    }).join("");
+  }
+
+  elOptions.addEventListener("click", function (ev) {
+    var btn = ev.target.closest(".g-opt");
+    if (!btn || answered) return;
+    answered = true;
+    var picked = btn.getAttribute("data-label");
+    var correct = labelOf(current);
+    var ok = picked === correct;
+    if (ok) {
+      points += PER;
+      savePts(points);
+      try { if (navigator.vibrate) navigator.vibrate(16); } catch (e) {}
+    }
+    Array.prototype.forEach.call(elOptions.children, function (b) {
+      b.disabled = true;
+      var lb = b.getAttribute("data-label");
+      if (lb === correct) b.classList.add("is-right");
+      else if (b === btn) b.classList.add("is-wrong");
+      else b.classList.add("is-dim");
+    });
+    elTitle.textContent = ok ? "答对啦！+" + PER + " 分" : "不是这里哦，正确答案是「" + correct + "」";
+    elTitle.className = "gf-title " + (ok ? "ok" : "no");
+    elNote.textContent = current.caption;
+    elFeedback.hidden = false;
+    paintScore();
+    if (points >= THRESHOLD) elDoneTitle.textContent = "集满 " + THRESHOLD + " 分啦！";
+  });
+
+  elNext.addEventListener("click", nextQuestion);
+
+  elTarget.textContent = THRESHOLD;
+  paintScore();
+  nextQuestion();
 })();
 </script>
 </body>

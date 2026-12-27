@@ -181,3 +181,96 @@
     if (on) tryPlay();
   }
 })();
+
+
+/* ==========================================================
+   积分与「500 天蛋糕」兑换（路页小游戏集分；收信后按积分显示）
+   - 积分存在 localStorage: bug500-points；兑换记录: bug500-cake
+   - 兑换入口显示条件：积分 >= 30 且尚未兑换
+   - 积分不足：只提醒继续收集（不出现兑换按钮/兑换界面）
+   ========================================================== */
+(function () {
+  var THRESHOLD = 30;
+  var PTS_KEY = "bug500-points";
+  var CAKE_KEY = "bug500-cake";
+
+  var CAKE_SVG =
+    '<svg viewBox="0 0 96 96" aria-hidden="true">' +
+      '<ellipse cx="48" cy="86" rx="34" ry="5" fill="#E8D5B0"/>' +
+      '<rect x="20" y="58" width="56" height="24" rx="9" fill="#FFE38F" stroke="#4A2E1B" stroke-width="4"/>' +
+      '<path d="M25 65 q6 7 11 0 q6 7 12 0 q6 7 11 0 q6 7 12 0" fill="none" stroke="#F26B4E" stroke-width="4" stroke-linecap="round"/>' +
+      '<rect x="28" y="40" width="40" height="22" rx="9" fill="#FFFDF6" stroke="#4A2E1B" stroke-width="4"/>' +
+      '<path d="M32 47 q5 6 10 0 q5 6 10 0 q5 6 10 0" fill="none" stroke="#FF9F8A" stroke-width="4" stroke-linecap="round"/>' +
+      '<rect x="45" y="27" width="6" height="14" rx="2" fill="#F26B4E" stroke="#4A2E1B" stroke-width="3"/>' +
+      '<circle cx="48" cy="21" r="5" fill="#FFD24A" stroke="#4A2E1B" stroke-width="3"/>' +
+      '<g fill="#F26B4E" stroke="#4A2E1B" stroke-width="3"><circle cx="33" cy="39" r="5"/><circle cx="48" cy="36" r="5"/><circle cx="63" cy="39" r="5"/></g>' +
+    '</svg>';
+
+  function getPoints() {
+    var p = 0;
+    try { p = parseInt(localStorage.getItem(PTS_KEY) || "0", 10); } catch (e) {}
+    if (!isFinite(p) || p < 0) p = 0;
+    return p;
+  }
+  function getCake() { try { return localStorage.getItem(CAKE_KEY) || ""; } catch (e) { return ""; } }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); }
+
+  function renderReward() {
+    var p = getPoints(), cake = getCake();
+    var slots = document.querySelectorAll(".reward-slot");
+    Array.prototype.forEach.call(slots, function (slot) {
+      if (cake) {
+        slot.setAttribute("data-state", "redeemed");
+        slot.innerHTML =
+          '<div class="reward-box reward-done">' +
+            '<span class="rc-cake">' + CAKE_SVG + '</span>' +
+            '<span class="rc-txt"><b>500 天蛋糕</b><span>已兑换 · ' + esc(cake) + '<br>凭这张券，什么时候兑现都有效</span></span>' +
+            '<span class="rc-stamp">已兑换</span>' +
+          '</div>';
+      } else if (p >= THRESHOLD) {
+        slot.setAttribute("data-state", "ready");
+        slot.innerHTML =
+          '<div class="reward-box reward-ready">' +
+            '<b>积分集满啦：' + Math.min(p, 999) + ' / ' + THRESHOLD + '</b>' +
+            '<span>小熊虫把 500 天蛋糕端上来了，点一下兑换。</span>' +
+            '<button class="btn" type="button" data-act="redeem-cake">兑换 500 天蛋糕</button>' +
+          '</div>';
+      } else {
+        slot.setAttribute("data-state", "short");
+        slot.innerHTML =
+          '<div class="reward-box reward-short">' +
+            '<b>蛋糕积分还不够：' + p + ' / ' + THRESHOLD + '</b>' +
+            '<span>还差 ' + (THRESHOLD - p) + ' 分。去「路」里玩「照片猜猜看」，答对一题 +2 分。</span>' +
+            '<a class="btn ghost small" href="road.html#game">去集分 →</a>' +
+          '</div>';
+      }
+    });
+  }
+
+  function redeem() {
+    if (getCake() || getPoints() < THRESHOLD) return false;   // 条件不满足绝不兑换
+    var d = new Date();
+    var stamp = d.getFullYear() + "." + (d.getMonth() + 1) + "." + d.getDate();
+    try { localStorage.setItem(CAKE_KEY, stamp); } catch (e) {}
+    renderReward();
+    return true;
+  }
+
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target.closest("[data-act='redeem-cake']");
+    if (!btn) return;
+    if (redeem()) {
+      var slot = btn.closest(".reward-slot");
+      if (slot) {
+        slot.classList.remove("pop");
+        void slot.offsetWidth;
+        slot.classList.add("pop");
+      }
+      try { if (navigator.vibrate) navigator.vibrate([15, 40, 25]); } catch (e) {}
+    }
+  });
+
+  window.BUG = window.BUG || {};
+  window.BUG.reward = { threshold: THRESHOLD, points: getPoints, cake: getCake, render: renderReward, redeem: redeem };
+  renderReward();
+})();
